@@ -27,9 +27,8 @@ public class PostgreSQL implements DbApi {
     public void connect() throws DBApiException {
         try {
             LogDebug("You are using PostgreSQL DB");
-            Class.forName("org.postgresql.Driver");
             String url = "jdbc:postgresql://" + config.postgresql.pgHost + "/" + config.postgresql.pgDatabase;
-            connection = DriverManager.getConnection(url, config.postgresql.pgUser, config.postgresql.pgPassword);
+            connection = JdbcDrivers.connect("org.postgresql.Driver", "postgresql", url, config.postgresql.pgUser, config.postgresql.pgPassword);
 
             Statement statement = connection.createStatement();
             statement.executeUpdate(String.format("""

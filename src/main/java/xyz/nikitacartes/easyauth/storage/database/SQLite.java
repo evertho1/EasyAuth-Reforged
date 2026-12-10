@@ -28,16 +28,13 @@ public class SQLite implements DbApi {
     @Override
     public void connect() throws DBApiException {
         try {
-            // Load the SQLite JDBC driver
-            Class.forName("org.sqlite.JDBC");
-
             // Connect to the database file
             File dbFile = new File(EasyAuth.gameDirectory + "/" + config.sqlite.sqlitePath);
             if (!dbFile.getParentFile().exists() && !dbFile.getParentFile().mkdirs()) {
                 throw new DBApiException("Failed to create directory for SQLite database", null);
             }
             String url = "jdbc:sqlite:" + dbFile.getAbsolutePath();
-            connection = DriverManager.getConnection(url);
+            connection = JdbcDrivers.connect("org.sqlite.JDBC", "sqlite-jdbc", url, null, null);
 
             // Create tables if they don't exist
             Statement statement = connection.createStatement();

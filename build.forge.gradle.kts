@@ -81,6 +81,9 @@ configurations {
     runtimeOnly { extendsFrom(shaded) }
 }
 
+// JDBC driver jars stored under META-INF/easyauth-jdbc/ without their version number.
+val jdbcDrivers: Configuration by configurations.creating
+
 // Dev classpath + nested JAR (NeoForge JarJar), the analogue of Fabric's `include`.
 fun DependencyHandlerScope.implementAndJarJar(notation: String, version: String) {
     implementation(notation)
@@ -103,9 +106,16 @@ dependencies {
     implementAndJarJar("at.favre.lib:bytes:${property("bytes_version")}", property("bytes_version").toString())
     implementAndJarJar("org.iq80.leveldb:leveldb:${property("leveldb_version")}", property("leveldb_version").toString())
     implementAndJarJar("org.iq80.leveldb:leveldb-api:${property("leveldb_version")}", property("leveldb_version").toString())
-    implementAndJarJar("com.mysql:mysql-connector-j:${property("mysql_version")}", property("mysql_version").toString())
-    implementAndJarJar("org.xerial:sqlite-jdbc:${property("sqlite_version")}", property("sqlite_version").toString())
-    implementAndJarJar("org.postgresql:postgresql:${property("postgresql_version")}", property("postgresql_version").toString())
+    // JDBC drivers: plain resources loaded by their own class loader (see JdbcDrivers), because other mods
+    // (e.g. GriefLogger) ship the same packages and Forge refuses to start with two modules exporting one package.
+    for (driver in listOf(
+        "com.mysql:mysql-connector-j:${property("mysql_version")}",
+        "org.xerial:sqlite-jdbc:${property("sqlite_version")}",
+        "org.postgresql:postgresql:${property("postgresql_version")}"
+    )) {
+        compileOnly(driver)
+        jdbcDrivers(driver) { isTransitive = false }
+    }
 
     // Shaded (relocated) to avoid classpath conflicts with other mods bundling the same libs.
     shaded("org.mongodb:mongodb-driver-sync:${property("mongodb_version")}")
@@ -137,6 +147,10 @@ tasks.jar {
         attributes("MixinConfigs" to "easyauth.mixins.json")
     }
     from("LICENSE")
+    from(jdbcDrivers) {
+        into("META-INF/easyauth-jdbc")
+        rename { it.replace(Regex("-[0-9][0-9.]*\\.jar$"), ".jar") }
+    }
     dependsOn(tasks.shadowJar)
     from(zipTree(tasks.shadowJar.get().archiveFile)) {
         exclude("META-INF/MANIFEST.MF", "META-INF/*.SF", "META-INF/*.DSA", "META-INF/*.RSA")

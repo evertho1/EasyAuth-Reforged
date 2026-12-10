@@ -1,6 +1,8 @@
 package xyz.nikitacartes.easyauth.storage.database;
 
+//? if !forge {
 import com.mysql.cj.jdbc.exceptions.CommunicationsException;
+//?}
 import net.minecraft.core.UUIDUtil;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -31,10 +33,9 @@ public class MySQL implements DbApi {
     public void connect() throws DBApiException {
         try {
             LogDebug("You are using MySQL DB");
-            Class.forName("com.mysql.cj.jdbc.Driver");
             String uri = "jdbc:mysql://" + config.mysql.mysqlHost + "/" + config.mysql.mysqlDatabase + "?autoReconnect=true";
             LogDebug(String.format("connecting to %s", uri));
-            MySQLConnection = DriverManager.getConnection(uri, config.mysql.mysqlUser, config.mysql.mysqlPassword);
+            MySQLConnection = JdbcDrivers.connect("com.mysql.cj.jdbc.Driver", "mysql-connector-j", uri, config.mysql.mysqlUser, config.mysql.mysqlPassword);
             PreparedStatement preparedStatement = MySQLConnection.prepareStatement("SELECT * FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_NAME = ?;");
             preparedStatement.setString(1, config.mysql.mysqlTable);
             if (!preparedStatement.executeQuery().next()) {
@@ -119,8 +120,10 @@ public class MySQL implements DbApi {
                 MySQLConnection = null;
                 LogInfo("Database connection closed successfully.");
             }
+        //? if !forge {
         } catch (CommunicationsException e) {
             LogError("Can't connect to database while closing", e);
+        //?}
         } catch (SQLException e) {
             LogError("Database connection not closed", e);
         }
