@@ -25,6 +25,7 @@
   "text.easyauth.minPasswordChars": "§6A senha deve possuir pelo menos %d caracteres!",
   "text.easyauth.disallowedUsername": "§6Caracteres inválidos no nome de usuário! Expressão regular permitida: %s",
   "text.easyauth.playerAlreadyOnline": "§cO jogador %s já está online!",
+  "text.easyauth.accountOwnerJoined": "§cO dono da conta original deste nome entrou",
   "text.easyauth.worldSpawnSet": "§aPonto de surgimento para login definido com sucesso.",
   "text.easyauth.corruptedPlayerData": "§cSeus dados estão provavelmente corrompidos. Por favor contate um administrador.",
   "text.easyauth.userNotRegistered": "§cEsse jogador não está registrado!",

@@ -25,6 +25,7 @@
     "text.easyauth.minPasswordChars": "§6密碼至少需要%d字！",
     "text.easyauth.disallowedUsername": "§6使用者名稱無效！可用的正則表達式：%s",
     "text.easyauth.playerAlreadyOnline": "§c玩家‘%s’已經在線！",
+    "text.easyauth.accountOwnerJoined": "§cThe owner of this name's Minecraft account joined",
     "text.easyauth.worldSpawnSet": "§a重生點已設置。",
     "text.easyauth.corruptedPlayerData": "§c你的使用者數據似乎已經損壞。請聯繫管理員。",
     "text.easyauth.userNotRegistered": "§c該玩家未注冊！",

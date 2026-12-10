@@ -66,6 +66,7 @@ public class LangConfigV1 extends ConfigTemplate {
     public TranslatableText minPasswordChars = new TranslatableText("minPasswordChars");
     public TranslatableText disallowedUsername = new TranslatableText("disallowedUsername");
     public TranslatableText playerAlreadyOnline = new TranslatableText("playerAlreadyOnline");
+    public TranslatableText accountOwnerJoined = new TranslatableText("accountOwnerJoined");
     public TranslatableText worldSpawnSet = new TranslatableText("worldSpawnSet");
     public TranslatableText corruptedPlayerData = new TranslatableText("corruptedPlayerData");
     public TranslatableText userNotRegistered = new TranslatableText("userNotRegistered");

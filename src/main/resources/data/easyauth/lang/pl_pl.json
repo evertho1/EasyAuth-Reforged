@@ -25,6 +25,7 @@
   "text.easyauth.minPasswordChars": "§6Hasło musi zawierać co najmniej %d znaki!",
   "text.easyauth.disallowedUsername": "§6Niewłaściwe znaki w nicku, dozwolone znaki to: %s",
   "text.easyauth.playerAlreadyOnline": "§cPlayer %s jest już zalogowany!",
+  "text.easyauth.accountOwnerJoined": "§cThe owner of this name's Minecraft account joined",
   "text.easyauth.worldSpawnSet": "§aSpawn do logowania ustawiono pomyślnie.",
   "text.easyauth.corruptedPlayerData": "§c Twoje dane są uszkodzone, skontaktuj się z administratorem.",
   "text.easyauth.userNotRegistered": "§cTen gracz nie jest zarejestrowany!",

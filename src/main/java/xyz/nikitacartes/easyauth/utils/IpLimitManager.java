@@ -202,9 +202,10 @@ public class IpLimitManager {
      * @param server the Minecraft server
      * @param ipAddress the IP address to check
      * @param isOnlinePlayer whether the joining player is a premium (online) player
+     * @param leavingSessions sessions from this IP that this join is about to kick, not counted
      * @return true if the session limit is exceeded
      */
-    public static boolean isConcurrentSessionLimitExceeded(MinecraftServer server, String ipAddress, boolean isOnlinePlayer) {
+    public static boolean isConcurrentSessionLimitExceeded(MinecraftServer server, String ipAddress, boolean isOnlinePlayer, int leavingSessions) {
         if (!extendedConfig.ipLimit.enabled || extendedConfig.ipLimit.maxConcurrentSessionsPerIp <= 0) {
             return false;
         }
@@ -219,7 +220,7 @@ public class IpLimitManager {
             return false;
         }
 
-        int sessions = countConcurrentSessions(server, ipAddress);
+        int sessions = countConcurrentSessions(server, ipAddress) - leavingSessions;
         boolean exceeded = sessions >= extendedConfig.ipLimit.maxConcurrentSessionsPerIp;
         LogDebug("IP " + ipAddress + " has " + sessions + " concurrent sessions, limit is " +
                 extendedConfig.ipLimit.maxConcurrentSessionsPerIp + ", exceeded: " + exceeded);

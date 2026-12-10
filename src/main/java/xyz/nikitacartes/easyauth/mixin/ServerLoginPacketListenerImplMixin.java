@@ -1,5 +1,13 @@
 package xyz.nikitacartes.easyauth.mixin;
 
+//? if forge {
+/*import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.players.PlayerList;
+import xyz.nikitacartes.easyauth.event.AuthEventHandler;
+import java.net.SocketAddress;
+*///?}
 import com.mojang.authlib.GameProfile;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.network.Connection;
@@ -49,6 +57,16 @@ public abstract class ServerLoginPacketListenerImplMixin {
     @Final
     @Shadow
     Connection connection;
+
+    //? if forge {
+    /*// The Mojang verified owner of a name takes it from a session that has not logged in
+    @WrapOperation(method = "handleAcceptedLogin()V",
+            at = @At(value = "INVOKE", target = "Lnet/minecraft/server/players/PlayerList;canPlayerLogin(Ljava/net/SocketAddress;Lcom/mojang/authlib/GameProfile;)Lnet/minecraft/network/chat/Component;"))
+    private Component easyAuth$accountOwnerTakesName(PlayerList manager, SocketAddress address, GameProfile profile, Operation<Component> original) {
+        return AuthEventHandler.canJoinReplacingUnauthenticated(((ConnectionAuth) connection).easyAuth$isMojangVerified(),
+                profile, manager, () -> original.call(manager, address, profile));
+    }
+    *///?}
 
     @Unique
     private static final Pattern pattern = Pattern.compile("^[a-zA-Z0-9_]{1,16}$");

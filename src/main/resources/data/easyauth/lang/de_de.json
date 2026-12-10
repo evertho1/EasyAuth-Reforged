@@ -25,6 +25,7 @@
   "text.easyauth.minPasswordChars": "§6Das Passwort muss mindestens %d Zeichen lang sein!",
   "text.easyauth.disallowedUsername": "§6Ungültige Benutzernamen! Zulässiger Regex für Zeichen: %s",
   "text.easyauth.playerAlreadyOnline": "§cSpielerIn %s ist bereits online!",
+  "text.easyauth.accountOwnerJoined": "§cThe owner of this name's Minecraft account joined",
   "text.easyauth.worldSpawnSet": "§aSpawn für die Anmeldung wurde erfolgreich gesetzt.",
   "text.easyauth.corruptedPlayerData": "§cDeine Daten sind wahrscheinlich beschädigt. Bitte wende dich an einen Admin.",
   "text.easyauth.userNotRegistered": "§cDiese(r) SpielerIn ist nicht registriert!"

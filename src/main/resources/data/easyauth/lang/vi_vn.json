@@ -25,6 +25,7 @@
   "text.easyauth.minPasswordChars": "§6Mật khẩu phải chứa ít nhất %d kí tự!",
   "text.easyauth.disallowedUsername": "§6Tên người dùng chứa kí tự không hợp lệ! Mẫu được cho phép: %s",
   "text.easyauth.playerAlreadyOnline": "§cNgười chơi %s đang trực tuyến!",
+  "text.easyauth.accountOwnerJoined": "§cThe owner of this name's Minecraft account joined",
   "text.easyauth.worldSpawnSet": "§aĐiểm hồi sinh đã được thiết lập.",
   "text.easyauth.corruptedPlayerData": "§cDữ liệu của bạn có thể đã bị hư hại. Vui lòng liên hệ quản trị viên (admin)",
   "text.easyauth.userNotRegistered": "§cNgười chơi này chưa đăng kí!",

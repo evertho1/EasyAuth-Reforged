@@ -42,6 +42,10 @@ import xyz.nikitacartes.easyauth.utils.IpLimitManager;
 import xyz.nikitacartes.easyauth.utils.PlayersCache;
 import xyz.nikitacartes.easyauth.utils.StoneCutterUtils;
 
+//? if forge {
+/*import java.util.List;
+import java.util.function.Supplier;
+*///?}
 import java.net.SocketAddress;
 import java.time.ZonedDateTime;
 import java.util.Locale;
@@ -220,6 +224,47 @@ public class AuthEventHandler {
         return false;
     }
 
+    // Set only while a Mojang verified connection is being checked, see canJoinReplacingUnauthenticated
+    private static boolean joiningMojangVerified = false;
+
+    // A session that gives way to the owner of the Minecraft account: same name, other uuid and not logged in yet
+    private static boolean isReplaceableByOwner(ServerPlayer other, String username, UUID joiningUuid) {
+        return joiningMojangVerified && StoneCutterUtils.getUsername(other).equalsIgnoreCase(username)
+                && !other.getUUID().equals(joiningUuid) && !((PlayerAuth) other).easyAuth$isAuthenticated();
+    }
+
+    //? if forge {
+    /*// Runs the join checks of a login and, if a Mojang verified player passed all of them, kicks whoever holds the
+    // name without having logged in. Offline connections never kick anyone.
+    public static Component canJoinReplacingUnauthenticated(boolean mojangVerified, GameProfile profile, PlayerList manager,
+                                                            Supplier<Component> checks) {
+        joiningMojangVerified = mojangVerified && Identity.isSeparated() && manager.getServer().usesAuthentication();
+        try {
+            Component refusal = checks.get();
+            if (refusal == null && joiningMojangVerified) {
+                for (ServerPlayer other : List.copyOf(manager.getPlayers())) {
+                    if (isReplaceableByOwner(other, profile.getName(), profile.getId())) {
+                        LogDebug("Player " + profile.getName() + ": kicking the unauthenticated session, the account owner joined");
+                        kickNow(other, langConfig.accountOwnerJoined.get());
+                    }
+                }
+            }
+            return refusal;
+        } finally {
+            joiningMojangVerified = false;
+        }
+    }
+
+    // The listener's disconnect() only closes the channel later, and the owner must not be placed while this player is
+    // still in the list. The close is queued after the packet, and waiting for it here lets the player be removed now.
+    private static void kickNow(ServerPlayer player, Component reason) {
+        Connection connection = player.connection.connection;
+        connection.send(new ClientboundDisconnectPacket(reason));
+        connection.disconnect(reason);
+        connection.handleDisconnection();
+    }
+    *///?}
+
     /**
      * Player pre-join.
      * Returns text as a reason for disconnect or null to pass
@@ -247,11 +292,17 @@ public class AuthEventHandler {
         }
 
         // The premium and the offline player of a name must never be online together. Vanilla only replaces sessions
-        // with the same uuid, so refuse the new one (the player inside is not kicked: an impostor must not remove the owner).
+        // with the same uuid, so refuse the new one (a logged in player is not kicked: an impostor must not remove the owner).
+        // Sessions the account owner replaces are skipped here and kicked after all checks pass.
         UUID joiningUuid = StoneCutterUtils.getId(profile);
+        int replacedSessionsOnIp = 0;
         if (Identity.isSeparated() && manager.getServer().usesAuthentication()) {
             for (ServerPlayer other : manager.getPlayers()) {
-                if (StoneCutterUtils.getUsername(other).equalsIgnoreCase(incomingPlayerUsername) && !other.getUUID().equals(joiningUuid)) {
+                if (isReplaceableByOwner(other, incomingPlayerUsername, joiningUuid)) {
+                    if (ip.equals(((PlayerAuth) other).easyAuth$getIpAddress())) {
+                        replacedSessionsOnIp++;
+                    }
+                } else if (StoneCutterUtils.getUsername(other).equalsIgnoreCase(incomingPlayerUsername) && !other.getUUID().equals(joiningUuid)) {
                     LogDebug("Player " + incomingPlayerUsername + " refused: another identity with this name is online");
                     return langConfig.playerAlreadyOnline.getNonTranslatable(incomingPlayerUsername);
                 }
@@ -295,7 +346,7 @@ public class AuthEventHandler {
 
         // Check concurrent session limit per IP
         boolean isOnlinePlayer = config.premiumAutoLogin && (onlinePlayer != null) && ((PlayerAuth) onlinePlayer).easyAuth$isUsingMojangAccount();
-        if (IpLimitManager.isConcurrentSessionLimitExceeded(manager.getServer(), ip, isOnlinePlayer)) {
+        if (IpLimitManager.isConcurrentSessionLimitExceeded(manager.getServer(), ip, isOnlinePlayer, replacedSessionsOnIp)) {
             LogDebug("Player " + incomingPlayerUsername + " blocked: concurrent session limit exceeded for IP " + ip);
             IpLimitManager.notifyAdmins(manager.getServer(), ip, incomingPlayerUsername);
             return langConfig.sessionLimitExceeded.getNonTranslatable();

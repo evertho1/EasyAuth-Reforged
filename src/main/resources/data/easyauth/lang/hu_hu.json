@@ -25,6 +25,7 @@
   "text.easyauth.minPasswordChars": "§6A jelszónak legalább %d karakter hosszúnak kell lennie!",
   "text.easyauth.disallowedUsername": "§6Érvénytelen felhasználónév! Engedélyezett karakterek: %s",
   "text.easyauth.playerAlreadyOnline": "§c%s már online!",
+  "text.easyauth.accountOwnerJoined": "§cThe owner of this name's Minecraft account joined",
   "text.easyauth.worldSpawnSet": "§aBejelentkezési pont beállítva.",
   "text.easyauth.corruptedPlayerData": "§cAz adataid hibásak. Lépj kapcsolatba egy adminnal",
   "text.easyauth.userNotRegistered": "§cEz a játékos még nincs regisztrálva!"

@@ -25,6 +25,7 @@
   "text.easyauth.minPasswordChars": "§6¡La contraseña debe tener al menos %d caracteres!",
   "text.easyauth.disallowedUsername": "§6¡Caracteres de nombre de usuario no válidos! Regex de caracteres permitidos: %s",
   "text.easyauth.playerAlreadyOnline": "§c¡El jugador %s ya se encuentra conectado!",
+  "text.easyauth.accountOwnerJoined": "§cThe owner of this name's Minecraft account joined",
   "text.easyauth.worldSpawnSet": "§aSpawn para iniciar sesión se estableció correctamente.",
   "text.easyauth.corruptedPlayerData": "§cSus datos probablemente estén dañados. Póngase en contacto con el administrador.",
   "text.easyauth.userNotRegistered": "§c¡Este jugador no está registrado!",

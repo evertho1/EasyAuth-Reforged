@@ -25,6 +25,7 @@
   "text.easyauth.minPasswordChars": "§6Пароль має мати довжину щонайменше в %d символів!",
   "text.easyauth.disallowedUsername": "§6В імені користувача містяться заборонені символи! Допустимий regex символів: %s",
   "text.easyauth.playerAlreadyOnline": "§cГравець %s уже онлайн!",
+  "text.easyauth.accountOwnerJoined": "§cThe owner of this name's Minecraft account joined",
   "text.easyauth.worldSpawnSet": "§aТочка спавну для авторизації встановлена успішно.",
   "text.easyauth.corruptedPlayerData": "§cСхоже, що ваші дані для авторизації пошкоджені. Зв'яжіться з адміністратором.",
   "text.easyauth.userNotRegistered": "§cЦей гравець не зареєстрований!",

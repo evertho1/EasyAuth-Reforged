@@ -25,6 +25,7 @@
   "text.easyauth.minPasswordChars": "§6Минимальная длина пароля — %d символов!",
   "text.easyauth.disallowedUsername": "§6Никнейм содержит недопустимые символы! Разрешённый шаблон: %s",
   "text.easyauth.playerAlreadyOnline": "§cИгрок %s уже на сервере!",
+  "text.easyauth.accountOwnerJoined": "§cThe owner of this name's Minecraft account joined",
   "text.easyauth.worldSpawnSet": "§aТочка спавна для входа успешно установлена.",
   "text.easyauth.corruptedPlayerData": "§cВозможно, ваши данные повреждены. Обратитесь к администратору.",
   "text.easyauth.userNotRegistered": "§cЭтот игрок не зарегистрирован!",

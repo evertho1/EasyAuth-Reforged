@@ -25,6 +25,7 @@
   "text.easyauth.minPasswordChars": "§6Geslo ne sme biti krajše od %d znakov!",
   "text.easyauth.disallowedUsername": "§6Neveljavni znaki v uporabniškem imenu! Regularni izraz dovoljenih znakov: %s",
   "text.easyauth.playerAlreadyOnline": "§cUporabnik %s je že povezan!",
+  "text.easyauth.accountOwnerJoined": "§cThe owner of this name's Minecraft account joined",
   "text.easyauth.worldSpawnSet": "§aKoordinate za prijavo so nastavljene.",
   "text.easyauth.corruptedPlayerData": "§cTvoji podatki so verjetno pokvarjeni. Kontaktiraj z administratorjem.",
   "text.easyauth.userNotRegistered": "§cUporabnik ni registriran!"
