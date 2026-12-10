@@ -48,3 +48,6 @@ Cliente: HeadlessMC, Forge 1.20.1-47.4.28 sem o mod (pack `t18-min`, só hmc-spe
 3. Esperado: entra direto, SEM pedir senha nem /register; `/data get entity @s UUID` ou o log `UUID of player ... is` mostra o UUID ONLINE (o da conta, não o offline `OfflinePlayer:<nome>`); log sem "UUID mismatch".
 4. Depois, com a conta offline do mesmo nome (cliente cracked) e `prevent-offline-players-with-online-usernames=true`: deve ser recusado ("Invalid session").
 5. Repetir com outro nome não premium (cracked): deve pedir /register.
+
+## Decisão de config (2026-12-09)
+- `prevent-offline-players-with-online-usernames` fica `false` (padrão do upstream, decisão do usuário): conta original e pirata com o mesmo nick viram identidades separadas (UUID online x offline). Pendente na fase 3: testar dois jogadores com o mesmo nome online ao mesmo tempo.
