@@ -246,6 +246,18 @@ public class AuthEventHandler {
             ip = ip.substring(0, ip.indexOf(58));
         }
 
+        // The premium and the offline player of a name must never be online together. Vanilla only replaces sessions
+        // with the same uuid, so refuse the new one (the player inside is not kicked: an impostor must not remove the owner).
+        UUID joiningUuid = StoneCutterUtils.getId(profile);
+        if (Identity.isSeparated() && manager.getServer().usesAuthentication()) {
+            for (ServerPlayer other : manager.getPlayers()) {
+                if (StoneCutterUtils.getUsername(other).equalsIgnoreCase(incomingPlayerUsername) && !other.getUUID().equals(joiningUuid)) {
+                    LogDebug("Player " + incomingPlayerUsername + " refused: another identity with this name is online");
+                    return langConfig.playerAlreadyOnline.getNonTranslatable(incomingPlayerUsername);
+                }
+            }
+        }
+
         // Player needs to be kicked, since there's already a player with that name
         // playing on the server
         if ((onlinePlayer != null) && ((PlayerAuth) onlinePlayer).easyAuth$isAuthenticated() && extendedConfig.preventAnotherLocationKick) {
