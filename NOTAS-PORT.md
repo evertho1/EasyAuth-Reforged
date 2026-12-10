@@ -130,9 +130,19 @@ Servidor `..\EasyAuth Reforged\servidor-teste` (já com o jar novo e o GriefLogg
 ### Nunca duas com o mesmo nick (`b07f1c4`)
 - Com identidades separadas e `online-mode=true`: se há jogador online com o mesmo nome (sem diferenciar maiúsculas) e **outro UUID**, a conexão nova é recusada com `Player %s is already online!` (mensagem do upstream, já traduzida) em `checkCanPlayerJoinServer`. Quem está dentro não é derrubado. Mesmo UUID segue o upstream (outro IP recusado; mesmo IP substitui a sessão).
 - Testado com 2 clientes nas duas ordens (`refused: another identity with this name is online`, `list uuids` mostra só quem estava) e reconexão com o mesmo UUID (`logged in from another location`).
-- **Em aberto (perguntar ao usuário):** uma pirata impostora parada na tela de `/login` ocupa o nick até o `kick-timeout` e pode reentrar, deixando o dono original de fora. Alternativa: a conexão autenticada pela Mojang derrubar quem ainda não fez login.
+- **Resolvido (decisão do usuário, 2026-12-09):** ver "Dono derruba quem não fez login" no fim.
 
 ### Custom packets guardados até o login
 - Opção `buffer-custom-packets-until-login` (padrão `true`). `ConnectionMixin` guarda o `ServerboundCustomPayloadPacket` bloqueado (`utils/PacketBuffer`, 64 pacotes / 64 KB) e entrega na server thread quando o jogador autentica; `/logout` e saída descartam. `allow-custom-packets` e `allowed-custom-packets` passam na hora, como antes.
 - Testado com Simple Voice Chat 2.6.14: `Holding custom packet voicechat:request_secret` → `/login` → `Delivering held custom packet` → `successfully connected to voice chat`, sem reconectar. Sair sem logar: 3 guardados, 0 entregues.
 - Não testado: limite estourado, respawn com fila cheia, `/logout` seguido de `/login` com mod que não reenvia (o pacote já foi entregue uma vez).
+
+## Dono derruba quem não fez login (2026-12-09)
+- Só a conexão verificada pela Mojang (`ConnectionAuth.easyAuth$isMojangVerified`, não a dedução por UUID) derruba, e só a sessão de mesmo nome, outro UUID e `isAuthenticated() == false`. Pirata chegando nunca derruba; quem já logou segue protegido (recusa `already online`, como no `b07f1c4`). Mensagem `text.easyauth.accountOwnerJoined` (en_us e pt_br traduzidos; nos outros idiomas está em inglês).
+- `@WrapOperation` no `canPlayerLogin` de `handleAcceptedLogin` (**só Forge**; Fabric/NeoForge continuam recusando o dono). O kick só acontece depois de ban, whitelist e demais checagens deixarem o dono passar.
+- **Receita 1.20.1:** `ServerGamePacketListenerImpl.disconnect` só fecha o canal depois, então o jogador ainda está na lista quando o novo é colocado. Para remover na hora: `connection.send(ClientboundDisconnectPacket)`, `connection.disconnect(motivo)`, `connection.handleDisconnection()`. Usar o `disconnect` do listener antes disso cria corrida (log mostra `Disconnected` no lugar do motivo).
+- O limite de sessões simultâneas por IP não conta a sessão que vai ser derrubada (não testado).
+- Testado (`run-server-test`, premium simulado, 2 clientes HeadlessMC): pirata sem `/login` + dono → pirata vê a mensagem, 0 pacotes guardados entregues, dono entra; pirata registrada + dono → dono recusado, pirata fica; dono por cima da própria sessão → `You logged in from another location`; sair e voltar normal. Pirata chegando com o dono online → recusada.
+- `WARN handleDisconnection() called twice` aparece uma vez por kick; é inofensivo (o mesmo já sai nas recusas de login).
+- Em aberto: servidor lotado recusa o dono antes do kick; conta Mojang real e mensagem em pt-BR não vistas em jogo.
+- Teste: no Git Bash, `-Chat "/register ..."` precisa de `MSYS2_ARG_CONV_EXCL='*'` (senão vira caminho); sair de um servidor no cliente de teste é `disconnect`, não `menu`.
