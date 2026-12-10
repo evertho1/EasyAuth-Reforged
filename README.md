@@ -34,6 +34,16 @@ See [wiki](https://github.com/NikitaCartes/EasyAuth/wiki) for more information.
 This mod requires:
 - `Fabric API` [CurseForge](https://www.curseforge.com/minecraft/mc-mods/fabric-api), [Modrinth](https://modrinth.com/mod/fabric-api)
 
+### Compatibility notes (Forge 1.20.1)
+- **Proxies** (Velocity/BungeeCord with Proxy Compatible Forge, BungeeForge, Ambassador): not supported. The server must check accounts itself.
+- **Other auth mods** (AuthMe ports, a Fabric EasyAuth through Sinytra Connector): use only one auth mod.
+- **Command loggers and Discord console relays** (GriefLogger, Command Logger, Discord Integration): exclude `/login`, `/register`, `/changepassword` and `/account`, or they may store passwords in plain text.
+- **Immersive Portals**: known to break the login teleport. Avoid it.
+- **Mods that open a screen on join** (Origins and similar): the screen shows before `/login`, and the choice is only applied after login.
+- **Bots that are real players** (not `FakePlayer`, like load-test bots): they get stuck on the login screen.
+- **Same name, two accounts**: the premium and offline accounts are separate players. Claims, teams, locks, kits and permissions belong to each one, so give OP and LuckPerms permissions by UUID, not by name.
+- Only LuckPerms is integrated for permissions. There is no vanish or Floodgate integration on Forge.
+
 ### Build
 Build all supported versions at once:
 ```bash
