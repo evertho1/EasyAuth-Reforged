@@ -110,7 +110,7 @@ Premium **simulado**: servidor e cliente com `-Dminecraft.api.{auth,account,sess
 - Pirata do mesmo IP depois da original: pede `/login` (não herda sessão).
 - API fora: pirata entra offline em milissegundos; nick nunca visto com UUID v4 vai para a autenticação online (recusa, sem travar).
 - `prevent=true`: pirata com nick premium recebe criptografia (recusada); nick sem conta entra offline.
-- **Duas com o mesmo nick ao mesmo tempo (só observado, não alterado):** do mesmo IP ficam as duas online (`list uuids` mostra os dois UUIDs); comandos por nome (`data get entity nottreve_`) pegam só uma. De outro IP, a segunda é recusada com `Player nottreve_ is already online!` (`prevent-another-location-kick`, por nome). Decisão com o usuário.
+- Duas com o mesmo nick ao mesmo tempo: antes do `b07f1c4` ficavam as duas online (mesmo IP). Agora ver "Nunca duas com o mesmo nick" abaixo.
 - Não testado: conta Mojang real, Fabric/NeoForge (sem JDK 25), respawn após morte da premium.
 
 ### Roteiro de teste manual (conta real `nottreve_`)
@@ -124,3 +124,15 @@ Servidor `..\EasyAuth Reforged\servidor-teste` (já com o jar novo e o GriefLogg
 - `online-mode=true`: pirata `nottreve_` com API fora entrou (pede `/login`); 16 de 20 nicks novos entraram, **4 travaram** com a consulta à API respondendo em 170–570 ms; LuckPerms sem `Invalid player data`, `/register` ok.
 - Controle `online-mode=false` (login 100% vanilla/Forge, o mod não toca): 13 de 15, **2 travaram**. Conclusão: a travada **não vem do login do mod**; thread dump mostra o cliente ocioso na tela `Connecting`. Suspeita: cliente de teste/Forge (não provada; observar no cliente real).
 - Ambiente restaurado: `online-mode=true`, `debug=false`, `mods` só com o EasyAuth novo; backup em `run-server-test/backup-fase3b/` (inclui o banco de antes desta fase). O banco atual tem `nottreve_` com a senha de teste `Teste12345` e jogadores `J3b*`/`C3b*`.
+
+## Fase 3b, requisitos extras (2026-12-09)
+
+### Nunca duas com o mesmo nick (`b07f1c4`)
+- Com identidades separadas e `online-mode=true`: se há jogador online com o mesmo nome (sem diferenciar maiúsculas) e **outro UUID**, a conexão nova é recusada com `Player %s is already online!` (mensagem do upstream, já traduzida) em `checkCanPlayerJoinServer`. Quem está dentro não é derrubado. Mesmo UUID segue o upstream (outro IP recusado; mesmo IP substitui a sessão).
+- Testado com 2 clientes nas duas ordens (`refused: another identity with this name is online`, `list uuids` mostra só quem estava) e reconexão com o mesmo UUID (`logged in from another location`).
+- **Em aberto (perguntar ao usuário):** uma pirata impostora parada na tela de `/login` ocupa o nick até o `kick-timeout` e pode reentrar, deixando o dono original de fora. Alternativa: a conexão autenticada pela Mojang derrubar quem ainda não fez login.
+
+### Custom packets guardados até o login
+- Opção `buffer-custom-packets-until-login` (padrão `true`). `ConnectionMixin` guarda o `ServerboundCustomPayloadPacket` bloqueado (`utils/PacketBuffer`, 64 pacotes / 64 KB) e entrega na server thread quando o jogador autentica; `/logout` e saída descartam. `allow-custom-packets` e `allowed-custom-packets` passam na hora, como antes.
+- Testado com Simple Voice Chat 2.6.14: `Holding custom packet voicechat:request_secret` → `/login` → `Delivering held custom packet` → `successfully connected to voice chat`, sem reconectar. Sair sem logar: 3 guardados, 0 entregues.
+- Não testado: limite estourado, respawn com fila cheia, `/logout` seguido de `/login` com mod que não reenvia (o pacote já foi entregue uma vez).
