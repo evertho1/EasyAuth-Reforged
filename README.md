@@ -1,38 +1,38 @@
-## EasyAuth
-### Authentication mod for your Offline/Online server.
+## EasyAuth Reforged
+### Authentication mod for your Offline/Online Forge 1.20.1 server.
 
-EasyAuth disallows players who aren't authenticated to do actions like placing blocks, moving, typing commands or use the inventory.
+**Unofficial Forge port of [EasyAuth](https://github.com/NikitaCartes/EasyAuth) by NikitaCartes.** This port is not affiliated with the original project: please report bugs of this version [here](https://github.com/evertho1/EasyAuth-Reforged/issues), not on the original.
 
-### Feature:
-- Auto login players that have purchased Minecraft
-- Online UUIDs for online players
-- Sessions for auto login if they connect from the same IP
+Players who aren't authenticated can't place blocks, move, type commands or use their inventory. **Server-side only:** players don't need it on their client.
+
+[CurseForge](https://www.curseforge.com/minecraft/mc-mods/easyauth-reforged), [Modrinth](https://modrinth.com/mod/easyauth-reforged)
+
+### Features
+- Auto login for players who own Minecraft
+- Online UUIDs for premium players
+- **Premium and offline players with the same name are separate players**, each with their own UUID, inventory and password. The two can never be online at the same time: the account owner takes the name from a session that has not logged in, and is refused if the other one already logged in.
+- Sessions: auto login when reconnecting from the same IP
 - IP-based account and session limits with exemptions and admin notifications
 - UUID management commands: set custom UUID
-- Coordinate protection
+- Coordinate protection: unauthenticated players wait at spawn
 - Prevents "Logged in from another location"
+- Mod packets sent before `/login` (voice chat and others) are held and delivered after login
+- Works with Forge fake players (Create deployers, etc.)
 - Server-side translation
 - Support for special characters in password
 - Global password
-- Support Luckperms API and Luckperms Context
-- Support Floodgate and Carpet players
-- Support Vanish mod to hide unauthenticated players
+- LuckPerms API and LuckPerms context support
+- SQLite, MySQL and PostgreSQL storage (drivers load in their own class loader, so they don't clash with other mods)
 
-See [wiki](https://github.com/NikitaCartes/EasyAuth/wiki) for more information.
-
-[CurseForge](https://www.curseforge.com/minecraft/mc-mods/easyauth), [Modrinth](https://modrinth.com/mod/easyauth)
-
-[Discord](https://discord.gg/UY4nhvUzaK)
-
-[My Whitelist mod](https://github.com/NikitaCartes/EasyWhitelist) that changes whitelist behaviour from uuid-based to name-based, allowing it to be used on offline servers.
+Commands and config are the same as the original: see its [wiki](https://github.com/NikitaCartes/EasyAuth/wiki). Options added by this port are in `extended.conf` with comments (`separate-premium-and-offline-identities`, `buffer-custom-packets-until-login`).
 
 ### Supported versions
-- Fabric: Minecraft 1.19.4 - 26.3
-- NeoForge: Minecraft 1.21 - 26.3
+- Forge: Minecraft 1.20.1 (Forge 47 or newer)
+
+The original EasyAuth covers Fabric (Minecraft 1.19.4 - 26.3) and NeoForge (Minecraft 1.21 - 26.3).
 
 ### Dependencies
-This mod requires:
-- `Fabric API` [CurseForge](https://www.curseforge.com/minecraft/mc-mods/fabric-api), [Modrinth](https://modrinth.com/mod/fabric-api)
+None. LuckPerms is optional.
 
 ### Compatibility notes (Forge 1.20.1)
 - **Proxies** (Velocity/BungeeCord with Proxy Compatible Forge, BungeeForge, Ambassador): not supported. The server must check accounts itself.
@@ -45,16 +45,12 @@ This mod requires:
 - Only LuckPerms is integrated for permissions. There is no vanish or Floodgate integration on Forge.
 
 ### Build
-Build all supported versions at once:
+This repository keeps the original multi-version Stonecutter project. The Forge 1.20.1 port lives in the `forge-1.20.1` branch:
 ```bash
-./gradlew build
+./gradlew :1.20.1-forge:build
 ```
+The jar is `versions/1.20.1-forge/build/libs/easyauth-reforged-forge-1.20.1-<version>.jar`. Only the Forge 1.20.1 target is built and tested in this fork.
 
-If you want to add new feature, you can make pull request against `fabric-1.21.6` branch as it contains the latest changes from `stonecutter` branch:
-```bash
-git checkout fabric-1.21.6
-./gradlew build
-```
 ### Languages
 This mod supports multiple languages.
 
@@ -80,6 +76,8 @@ This mod supports multiple languages.
 A Total of 53 strings are used in the mod
 
 ### Contributors
+
+* All credit for EasyAuth goes to @NikitaCartes and its contributors below. This fork only adds the Forge 1.20.1 port.
 
 * Many thanks for @samolego, author of SimpleAuth, for his mod, and his permission for creating this fork
   - For Minecraft 1.16 and below you can check [original repository](https://github.com/samolego/SimpleAuth).
