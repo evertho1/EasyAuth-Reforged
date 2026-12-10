@@ -51,3 +51,25 @@ Cliente: HeadlessMC, Forge 1.20.1-47.4.28 sem o mod (pack `t18-min`, só hmc-spe
 
 ## Decisão de config (2026-12-09)
 - `prevent-offline-players-with-online-usernames` fica `false` (padrão do upstream, decisão do usuário): conta original e pirata com o mesmo nick viram identidades separadas (UUID online x offline). Pendente na fase 3: testar dois jogadores com o mesmo nome online ao mesmo tempo.
+
+## Teste manual do usuário (2026-12-09): correções PENDENTES (só anotadas, código não alterado)
+
+**Requisito (usuário, 2026-12-09):** com o mesmo nick, a conta original entra com UUID online (sem senha) e a pirata com UUID offline (com `/register`), separadas, em qualquer ordem. O comportamento atual está errado e "tem que mudar". Substitui a "Decisão de config" acima (a opção `prevent-...=false` sozinha não entrega isso).
+
+### Correção 1: o nick fica preso ao primeiro tipo de conta que entrou
+- **Pirata primeiro (reproduzido pelo usuário, só EasyAuth):** `nottreve_` offline fez `/register`; depois `notreve` offline também; depois `nottreve_` pela conta original (CurseForge) herdou o UUID offline `fcf3576e-8066-3d14-a3c6-08e867b1c383` (o da conta é `e4ebbbd0-dd20-448e-9268-72d5c2f7a0c5`). Causa: o nome fica `online_account=FALSE` e `checkPremium` força offline sem olhar o UUID do cliente.
+- **Original primeiro (reproduzido no Atlas LITE):** nome fica `TRUE`, `checkPremium` segue o fluxo vanilla e a pirata leva `Invalid session`.
+- **Direção (não testada):** decidir por conexão, comparando `packet.profileId()` com o UUID Mojang do nick, não pela marca guardada no nome (`ServerLoginPacketListenerImplMixin.checkPremium`; guardar o UUID em cache e prever a API da Mojang fora do ar). Quem falsificar o UUID cai na verificação da Mojang e é recusado.
+- **Obrigatório junto:** o registro no banco é um só por nome. Separar as duas identidades (senha, `online_account`, sessão por IP) e decidir "é premium" pelo perfil autenticado da conexão. Sem isso a pirata pula a senha (`ServerPlayerMixin.easyAuth$setUsingMojangAccount` / `canSkipAuth`).
+- Testar também as duas online ao mesmo tempo (mesmo nome; comandos por nome ficam ambíguos).
+
+### Correção 2: `Invalid player data` no login offline em modpack
+- Só aconteceu no pack com vários mods; no servidor só com EasyAuth `notreve` entrou normal. O stack aponta o **LuckPerms**: NPE em `me.lucko.luckperms.forge.listeners.ForgeConnectionListener.onPlayerLoadFromFile` (`doesn't have data pre-loaded`).
+- **Causa provável:** `getReadyState()` devolve `READY_TO_ACCEPT` e pula a negociação do Forge, onde o LuckPerms carrega o usuário. Provável correção: `NEGOTIATING` só no Forge 1.20.1 (o mixin é compartilhado com o Fabric). Confirmar no código do Forge e testar com LuckPerms.
+
+### Correção 3 (já conhecida): conflito de sqlite-jdbc com o GriefLogger (servidor não liga).
+
+### Ambientes de teste
+- `run-server-test`: só EasyAuth, Forge 47.4.28, `127.0.0.1:25565` (era 25566 e `server-ip` vazio), RCON 25576, `iniciar-servidor.bat` (Java 21). Mundo recriado em 09/12. Banco guarda `nottreve_` e `notreve` como offline com senha. Ficou **ligado** quando o usuário fechou o terminal.
+- `..\EasyAuth Reforged\servidor-teste` (Atlas LITE): desligado; GriefLogger e Discord Integration fora; Immersive Portals movido para `mods-removidos`.
+- Cliente deve usar `127.0.0.1`, não `localhost` (dá erro `getsockopt`).
