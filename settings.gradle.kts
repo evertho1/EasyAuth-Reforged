@@ -22,6 +22,8 @@ stonecutter {
         listOf("1.21", "1.21.2", "1.21.4", "1.21.5", "1.21.6", "1.21.9", "1.21.11", "26.1", "26.2", "26.3").forEach { mc ->
             versions("$mc-neoforge" to mc).buildscript("build.neoforge.gradle.kts")
         }
+        // Unofficial Forge backport (EasyAuth Reforged)
+        versions("1.20.1-forge" to "1.20.1").buildscript("build.forge.gradle.kts")
         vcsVersion = "26.3"
     }
 }

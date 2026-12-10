@@ -14,7 +14,7 @@ import static xyz.nikitacartes.easyauth.EasyAuth.technicalConfig;
 
 public class VanishIntegration {
     public static boolean isVanished(ServerPlayer player) {
-        //? if neoforge {
+        //? if neoforge || forge {
         /*// No Vanish port on NeoForge; always false.
         return false;
         *///?} else {
@@ -24,7 +24,7 @@ public class VanishIntegration {
     }
 
     public static void setVanished(ServerPlayer player, boolean vanished) {
-        //? if neoforge {
+        //? if neoforge || forge {
         /*// no-op on NeoForge
         *///?} else {
         if (!technicalConfig.vanishLoaded) return;

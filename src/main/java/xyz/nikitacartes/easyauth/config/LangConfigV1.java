@@ -255,7 +255,7 @@ public class LangConfigV1 extends ConfigTemplate {
         }
 
         private MutableComponent getTranslation(Object... args) {
-            //? if neoforge {
+            //? if neoforge || forge {
             /*// No server-translations-api on NeoForge; always use the fallback language.
             if (!fallback.isEmpty()) {
                 return translatableWithFallback(key, fallback, args);

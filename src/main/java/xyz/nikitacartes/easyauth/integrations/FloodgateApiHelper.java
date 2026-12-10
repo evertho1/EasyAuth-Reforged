@@ -31,7 +31,7 @@ public class FloodgateApiHelper{
      */
 
     public static boolean isFloodgatePlayer(UUID uuid) {
-        //? if neoforge {
+        //? if neoforge || forge {
         /*// No Floodgate port on NeoForge; always false.
         return false;
         *///?} else {

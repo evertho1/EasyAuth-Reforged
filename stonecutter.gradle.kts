@@ -6,7 +6,7 @@ stonecutter active "26.3"
 
 // Loader constants for //? conditions, derived from the node id suffix (bare nodes default to fabric).
 stonecutter parameters {
-    constants.match(current.project.substringAfterLast('-', "fabric"), "fabric", "neoforge")
+    constants.match(current.project.substringAfterLast('-', "fabric"), "fabric", "neoforge", "forge")
 }
 
 stonecutter.tasks {

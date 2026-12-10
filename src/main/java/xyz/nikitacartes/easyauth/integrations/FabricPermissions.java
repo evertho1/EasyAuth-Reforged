@@ -4,7 +4,7 @@ package xyz.nikitacartes.easyauth.integrations;
 import net.minecraft.server.permissions.Permission;
 import net.minecraft.server.permissions.Permissions;
 //?}
-//? if neoforge {
+//? if neoforge || forge {
 /*import net.luckperms.api.LuckPerms;
 import net.luckperms.api.LuckPermsProvider;
 import net.luckperms.api.util.Tristate;
@@ -31,7 +31,7 @@ import static xyz.nikitacartes.easyauth.EasyAuth.technicalConfig;
 public class FabricPermissions {
 
     public static @NotNull Predicate<CommandSourceStack> require(@NotNull String permission, boolean defaultValue) {
-        //? if neoforge {
+        //? if neoforge || forge {
         /*if (technicalConfig.luckPermsLoaded) {
             return source -> luckPermsCheck(source, permission, defaultValue);
         }
@@ -46,7 +46,7 @@ public class FabricPermissions {
     }
 
     public static @NotNull Predicate<CommandSourceStack> require(@NotNull String permission, int defaultRequiredLevel) {
-        //? if neoforge {
+        //? if neoforge || forge {
         /*if (technicalConfig.luckPermsLoaded) {
             return source -> luckPermsCheck(source, permission, vanillaOp(source, defaultRequiredLevel));
         }
@@ -68,7 +68,7 @@ public class FabricPermissions {
         *///?}
     }
 
-    //? if neoforge {
+    //? if neoforge || forge {
     /*private static boolean luckPermsCheck(CommandSourceStack source, String permission, boolean fallback) {
         try {
             LuckPerms api = LuckPermsProvider.get();

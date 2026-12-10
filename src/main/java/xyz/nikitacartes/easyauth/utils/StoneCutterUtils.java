@@ -3,6 +3,8 @@ package xyz.nikitacartes.easyauth.utils;
 import com.mojang.authlib.GameProfile;
 //? if neoforge {
 /*import net.neoforged.fml.ModList;
+*///?} else if forge {
+/*import net.minecraftforge.fml.ModList;
 *///?} else {
 import net.fabricmc.loader.api.FabricLoader;
 //?}
@@ -206,7 +208,7 @@ public class StoneCutterUtils {
     }
 
     public static boolean isModLoaded(String modId) {
-        //? if neoforge {
+        //? if neoforge || forge {
         /*try {
             return ModList.get() != null && ModList.get().isLoaded(modId);
         } catch (Throwable t) {

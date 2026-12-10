@@ -154,7 +154,7 @@ tasks.processResources {
     duplicatesStrategy = DuplicatesStrategy.INCLUDE
 
     // Ship only the version-correct access transformer, at the canonical path neoforge.mods.toml references.
-    exclude("accesstransformer/**", "accesswidener/**", "easyauth.mixins.json.license")
+    exclude("accesstransformer/**", "accesswidener/**", "easyauth.mixins.json.license", "META-INF/mods.toml")
     from(atSource) {
         into("META-INF")
         rename { "accesstransformer.cfg" }
