@@ -1,5 +1,7 @@
 package xyz.nikitacartes.easyauth.integrations;
 
+import com.google.gson.JsonParser;
+
 import javax.net.ssl.HttpsURLConnection;
 import java.io.IOException;
 import java.net.HttpURLConnection;
@@ -48,7 +50,7 @@ public class MojangApi {
             httpsURLConnection.disconnect();
 
             // Extract UUID from the response body
-            String uuidString = responseBody.split("\"id\" : \"")[1].split("\"")[0];
+            String uuidString = JsonParser.parseString(responseBody).getAsJsonObject().get("id").getAsString();
             LogDebug("Player " + username + " has UUID: " + uuidString);
             return UUID.fromString(uuidString.replaceFirst("(.{8})(.{4})(.{4})(.{4})(.{12})", "$1-$2-$3-$4-$5"));
         } else if (response == HttpURLConnection.HTTP_NO_CONTENT || response == HttpURLConnection.HTTP_NOT_FOUND) {

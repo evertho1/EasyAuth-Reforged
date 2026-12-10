@@ -448,7 +448,7 @@ public abstract class PlayerListMixin {
             at = @At("RETURN")
     )
     private Path migrateOfflineStats(Path original, @Local(ordinal = 0) Path parentPath, @Local(ordinal = 1) Path onlinePath, @Local(argsOnly = true) GameProfile profile) {
-        if (!server.usesAuthentication() || extendedConfig.forcedOfflineUuid || Files.exists(onlinePath)) {
+        if (!server.usesAuthentication() || extendedConfig.forcedOfflineUuid || xyz.nikitacartes.easyauth.utils.Identity.isSeparated() || Files.exists(onlinePath)) {
             return original;
         }
 
@@ -483,7 +483,7 @@ public abstract class PlayerListMixin {
     )
     private void migrateOfflineStats(Player player, CallbackInfoReturnable<ServerStatsCounter> cir, @Local UUID uUID, @Local ServerStatsCounter serverStatHandler, @Local(ordinal = 0) File serverStatsDir) {
         File onlineFile = new File(serverStatsDir, uUID + ".json");
-        if (server.usesAuthentication() && !extendedConfig.forcedOfflineUuid && ((PlayerAuth) player).easyAuth$isUsingMojangAccount() && !onlineFile.exists()) {
+        if (server.usesAuthentication() && !extendedConfig.forcedOfflineUuid && !xyz.nikitacartes.easyauth.utils.Identity.isSeparated() && ((PlayerAuth) player).easyAuth$isUsingMojangAccount() && !onlineFile.exists()) {
             String playername = getName(player.getGameProfile());
             File offlineFile = new File(onlineFile.getParent(), UUIDUtil.createOfflinePlayerUUID(playername) + ".json");
             if (!offlineFile.exists()) {

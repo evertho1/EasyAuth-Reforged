@@ -12,6 +12,7 @@ import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import xyz.nikitacartes.easyauth.utils.Identity;
 import xyz.nikitacartes.easyauth.utils.StoneCutterUtils;
 
 import static xyz.nikitacartes.easyauth.EasyAuth.serverProp;
@@ -32,7 +33,7 @@ public class PlayerAdvancementsMixin {
 
     @Inject(method = "load(Lnet/minecraft/server/ServerAdvancementManager;)V", at = @At("HEAD"))
     private void startMigratingOfflineAdvancements(ServerAdvancementManager advancementLoader, CallbackInfo ci) {
-        if (Boolean.parseBoolean(serverProp.getProperty("online-mode")) && !extendedConfig.forcedOfflineUuid && ((PlayerAuth) this.player).easyAuth$isUsingMojangAccount() && !this.playerSavePath.toFile().isFile()) {
+        if (Boolean.parseBoolean(serverProp.getProperty("online-mode")) && !extendedConfig.forcedOfflineUuid && !Identity.isSeparated() && ((PlayerAuth) this.player).easyAuth$isUsingMojangAccount() && !this.playerSavePath.toFile().isFile()) {
             // Migrate
             String playername = StoneCutterUtils.getName(player.getGameProfile());
             this.playerSavePath = this.playerSavePath.getParent().resolve(UUIDUtil.createOfflinePlayerUUID(playername) + ".json");
@@ -41,7 +42,7 @@ public class PlayerAdvancementsMixin {
 
     @Inject(method = "load(Lnet/minecraft/server/ServerAdvancementManager;)V", at = @At("TAIL"))
     private void endMigratingOfflineAdvancements(ServerAdvancementManager advancementLoader, CallbackInfo ci) {
-        if (Boolean.parseBoolean(serverProp.getProperty("online-mode")) && !extendedConfig.forcedOfflineUuid && ((PlayerAuth) this.player).easyAuth$isUsingMojangAccount()) {
+        if (Boolean.parseBoolean(serverProp.getProperty("online-mode")) && !extendedConfig.forcedOfflineUuid && !Identity.isSeparated() && ((PlayerAuth) this.player).easyAuth$isUsingMojangAccount()) {
             // Changes the file name to use online UUID
             this.playerSavePath = this.playerSavePath.getParent().resolve(player.getUUID() + ".json");
         }

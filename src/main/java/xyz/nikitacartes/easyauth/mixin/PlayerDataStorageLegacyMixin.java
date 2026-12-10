@@ -18,6 +18,7 @@ import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+import xyz.nikitacartes.easyauth.utils.Identity;
 import xyz.nikitacartes.easyauth.interfaces.PlayerAuth;
 
 import java.io.File;
@@ -61,7 +62,7 @@ public class PlayerDataStorageLegacyMixin {
         if (!(mixinFile.exists() && mixinFile.isFile())) {
             String playername = player.getGameProfile().getName().toLowerCase(Locale.ENGLISH);
             PlayerAuth playerAuth = (PlayerAuth) player;
-            if (Boolean.parseBoolean(serverProp.getProperty("online-mode")) && playerAuth.easyAuth$isUsingMojangAccount()) {
+            if (Boolean.parseBoolean(serverProp.getProperty("online-mode")) && !Identity.isSeparated() && playerAuth.easyAuth$isUsingMojangAccount()) {
                 LogDebug(String.format("Migrating data for %s", playername));
                 //? if >= 1.20.5 {
                 File file = new File(this.playerDir, UUIDUtil.createOfflinePlayerUUID(player.getGameProfile().getName()) + extension);

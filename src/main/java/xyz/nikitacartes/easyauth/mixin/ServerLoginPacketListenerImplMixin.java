@@ -2,6 +2,7 @@ package xyz.nikitacartes.easyauth.mixin;
 
 import com.mojang.authlib.GameProfile;
 import net.minecraft.core.UUIDUtil;
+import net.minecraft.network.Connection;
 import net.minecraft.network.protocol.login.ServerboundHelloPacket;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.network.ServerLoginPacketListenerImpl;
@@ -13,7 +14,10 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import xyz.nikitacartes.easyauth.EasyAuth;
+import xyz.nikitacartes.easyauth.integrations.MojangUuidCache;
+import xyz.nikitacartes.easyauth.interfaces.ConnectionAuth;
 import xyz.nikitacartes.easyauth.storage.PlayerEntryV1;
+import xyz.nikitacartes.easyauth.utils.Identity;
 import xyz.nikitacartes.easyauth.utils.PlayersCache;
 
 import java.io.IOException;
@@ -41,6 +45,10 @@ public abstract class ServerLoginPacketListenerImplMixin {
     @Final
     @Shadow
     MinecraftServer server;
+
+    @Final
+    @Shadow
+    Connection connection;
 
     @Unique
     private static final Pattern pattern = Pattern.compile("^[a-zA-Z0-9_]{1,16}$");
@@ -75,20 +83,17 @@ public abstract class ServerLoginPacketListenerImplMixin {
         PlayerEntryV1 playerData = PlayersCache.loadOrRegister(username);
 
         if (server.usesAuthentication()) {
+            if (Identity.isSeparated()) {
+                easyAuth$decidePerConnection(packet, playerData, ci);
+                return;
+            }
             try {
                 Matcher matcher = pattern.matcher(username);
 
                 if (playerData.onlineAccount == PlayerEntryV1.OnlineAccount.FALSE) {
                     LogDebug("Player " + username + " is forced to be offline");
 
-                    //? if >= 1.20.2 {
-                    this.authenticatedProfile = getGameProfile(packet.name());
-                    //?} else {
-                    /*this.gameProfile = getGameProfile(packet.name());
-                    *///?}
-                    // Set the state after the profile: tick() on the server thread reads the profile when it sees the state
-                    state = getReadyState();
-                    ci.cancel();
+                    easyAuth$acceptOffline(username, ci);
                     return;
                 }
                 if (playerData.onlineAccount == PlayerEntryV1.OnlineAccount.TRUE) {
@@ -102,13 +107,7 @@ public abstract class ServerLoginPacketListenerImplMixin {
                     playerData.onlineAccount = PlayerEntryV1.OnlineAccount.FALSE;
                     playerData.update();
 
-                    //? if >= 1.20.2 {
-                    this.authenticatedProfile = getGameProfile(packet.name());
-                    //?} else {
-                    /*this.gameProfile = getGameProfile(packet.name());
-                    *///?}
-                    state = getReadyState();
-                    ci.cancel();
+                    easyAuth$acceptOffline(username, ci);
                 } else {
                     UUID onlineUuid = getUuid(username);
 
@@ -129,19 +128,56 @@ public abstract class ServerLoginPacketListenerImplMixin {
                                 playerData.update();
                             }
                         }
-                        //? if >= 1.20.2 {
-                        this.authenticatedProfile = getGameProfile(packet.name());
-                        //?} else {
-                        /*this.gameProfile = getGameProfile(packet.name());
-                        *///?}
-                        state = getReadyState();
-                        ci.cancel();
+                        easyAuth$acceptOffline(username, ci);
                     }
                 }
             } catch (IOException e) {
                 LogError("checkPremium error", e);
+                // Vanilla online auth must not be started by accident for an offline client
+                UUID clientUuid = easyAuth$clientUuid(packet);
+                boolean looksOnline = clientUuid != null && clientUuid.version() == 4;
+                if (!looksOnline && !EasyAuth.extendedConfig.preventOfflinePlayersWithOnlineUsernames) {
+                    easyAuth$acceptOffline(username, ci);
+                }
             }
         }
+    }
+
+    // The account type is decided by this client only, never by what an earlier join with the same name stored
+    @Unique
+    private void easyAuth$decidePerConnection(ServerboundHelloPacket packet, PlayerEntryV1 playerData, CallbackInfo ci) {
+        String username = packet.name();
+        boolean offlineByDefault = EasyAuth.config.offlineByDefault && playerData.onlineAccount != PlayerEntryV1.OnlineAccount.TRUE;
+
+        if (!offlineByDefault && pattern.matcher(username).matches()
+                && MojangUuidCache.needsOnlineAuth(username, easyAuth$clientUuid(packet), EasyAuth.extendedConfig.preventOfflinePlayersWithOnlineUsernames)) {
+            LogDebug("Player " + username + ": connection continues with online authentication");
+            ((ConnectionAuth) connection).easyAuth$setMojangVerified(!connection.isMemoryConnection());
+            return;
+        }
+        LogDebug("Player " + username + ": connection is accepted as offline");
+        easyAuth$acceptOffline(username, ci);
+    }
+
+    @Unique
+    private UUID easyAuth$clientUuid(ServerboundHelloPacket packet) {
+        //? if >= 1.20.2 {
+        return packet.profileId();
+        //?} else {
+        /*return packet.profileId().orElse(null);
+        *///?}
+    }
+
+    @Unique
+    private void easyAuth$acceptOffline(String username, CallbackInfo ci) {
+        //? if >= 1.20.2 {
+        this.authenticatedProfile = getGameProfile(username);
+        //?} else {
+        /*this.gameProfile = getGameProfile(username);
+        *///?}
+        // Set the state after the profile: tick() on the server thread reads the profile when it sees the state
+        state = getReadyState();
+        ci.cancel();
     }
 
     @Unique

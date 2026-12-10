@@ -74,6 +74,14 @@ public interface PlayerAuth {
     boolean easyAuth$isUsingMojangAccount();
 
     void easyAuth$setUsingMojangAccount();
+
+    /**
+     * Whether this player's connection passed vanilla online authentication.
+     */
+    boolean easyAuth$isMojangVerified();
+
+    void easyAuth$setMojangVerified(boolean verified);
+
     /**
      * Gets the player's IP address on connection step.
      *

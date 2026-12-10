@@ -22,6 +22,7 @@ import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+import xyz.nikitacartes.easyauth.utils.Identity;
 import xyz.nikitacartes.easyauth.interfaces.PlayerAuth;
 
 import java.io.File;
@@ -68,7 +69,7 @@ public class PlayerDataStorageMixin {
     *///?}
         if (!(mixinFile.exists() && mixinFile.isFile())) {
             String playerName = getName(player);
-            if (Boolean.parseBoolean(serverProp.getProperty("online-mode"))) {
+            if (Boolean.parseBoolean(serverProp.getProperty("online-mode")) && !Identity.isSeparated()) {
                 LogDebug(String.format("Migrating data for %s", playerName));
                 File file = new File(this.playerDir, UUIDUtil.createOfflinePlayerUUID(playerName) + extension);
                 if (file.exists() && file.isFile()) try {

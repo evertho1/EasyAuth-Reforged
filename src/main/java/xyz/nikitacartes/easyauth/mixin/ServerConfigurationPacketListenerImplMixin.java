@@ -19,6 +19,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import xyz.nikitacartes.easyauth.interfaces.PrepareSpawnTaskInterface;
 import xyz.nikitacartes.easyauth.storage.PlayerEntryV1;
 import xyz.nikitacartes.easyauth.integrations.FloodgateApiHelper;
+import xyz.nikitacartes.easyauth.interfaces.ConnectionAuth;
+import xyz.nikitacartes.easyauth.utils.Identity;
 import xyz.nikitacartes.easyauth.utils.PlayersCache;
 import xyz.nikitacartes.easyauth.utils.StoneCutterUtils;
 
@@ -48,7 +50,9 @@ public abstract class ServerConfigurationPacketListenerImplMixin extends ServerC
 
         PlayerEntryV1 entry = PlayersCache.get(gameProfile.name());
         if ((entry == null) ||
-                (this.server.usesAuthentication() && config.premiumAutoLogin && entry.onlineAccount == PlayerEntryV1.OnlineAccount.TRUE) ||
+                (this.server.usesAuthentication() && config.premiumAutoLogin && (Identity.isSeparated()
+                        ? ((ConnectionAuth) ((ServerConfigurationPacketListenerImpl) (Object) this).connection).easyAuth$isMojangVerified()
+                        : entry.onlineAccount == PlayerEntryV1.OnlineAccount.TRUE)) ||
                 (config.floodgateAutoLogin && FloodgateApiHelper.isFloodgatePlayer(gameProfile.id())) ||
                 easyAuth$isSkipAllAuthChecksApplicable(entry)) {
             spawnTask.easyAuth$setAuthenticated(true);

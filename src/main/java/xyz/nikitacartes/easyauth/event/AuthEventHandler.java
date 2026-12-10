@@ -35,7 +35,9 @@ import net.minecraft.world.item.ItemStack;
 import xyz.nikitacartes.easyauth.integrations.VanishIntegration;
 import xyz.nikitacartes.easyauth.storage.PlayerEntryV1;
 import xyz.nikitacartes.easyauth.integrations.FloodgateApiHelper;
+import xyz.nikitacartes.easyauth.interfaces.ConnectionAuth;
 import xyz.nikitacartes.easyauth.interfaces.PlayerAuth;
+import xyz.nikitacartes.easyauth.utils.Identity;
 import xyz.nikitacartes.easyauth.utils.IpLimitManager;
 import xyz.nikitacartes.easyauth.utils.PlayersCache;
 import xyz.nikitacartes.easyauth.utils.StoneCutterUtils;
@@ -264,11 +266,18 @@ public class AuthEventHandler {
         // Create in case of Floodgate player
         PlayerEntryV1 playerEntryV1 = PlayersCache.getOrLoadOrRegister(incomingPlayerUsername);
 
-        if (!extendedConfig.allowCaseInsensitiveUsername && !playerEntryV1.username.equals(incomingPlayerUsername)) {
+        // A premium player does not share the offline identity: its spelling and failed logins do not apply.
+        // The profile is final here, so anything but the offline (or forced) uuid passed online authentication.
+        UUID incomingUuid = StoneCutterUtils.getId(profile);
+        boolean separatePremium = Identity.isSeparated() && manager.getServer().usesAuthentication() && incomingUuid != null
+                && !incomingUuid.equals(UUIDUtil.createOfflinePlayerUUID(incomingPlayerUsername))
+                && !incomingUuid.toString().equalsIgnoreCase(playerEntryV1.forcedUuid);
+
+        if (!separatePremium && !extendedConfig.allowCaseInsensitiveUsername && !playerEntryV1.username.equals(incomingPlayerUsername)) {
             return langConfig.differentUsernameCase.getNonTranslatable(incomingPlayerUsername);
         }
 
-        if (config.maxLoginTries != -1 && playerEntryV1.lastKickedDate.plusSeconds(config.resetLoginAttemptsTimeout).isAfter(ZonedDateTime.now())) {
+        if (!separatePremium && config.maxLoginTries != -1 && playerEntryV1.lastKickedDate.plusSeconds(config.resetLoginAttemptsTimeout).isAfter(ZonedDateTime.now())) {
             return langConfig.loginTriesExceeded.getNonTranslatable();
         }
 
@@ -294,7 +303,11 @@ public class AuthEventHandler {
         String username = StoneCutterUtils.getUsername(player);
         PlayerEntryV1 cache = PlayersCache.getOrCreate(username);
         boolean update = false;
-        if (cache.uuid == null) {
+        boolean mojangVerified = ((ConnectionAuth) connection).easyAuth$isMojangVerified();
+        playerAuth.easyAuth$setMojangVerified(mojangVerified);
+        // With separate identities the stored entry belongs to the offline player; premium players do not write to it
+        boolean separate = Identity.isSeparated();
+        if (!(separate && mojangVerified) && (cache.uuid == null || (separate && !cache.uuid.equals(player.getUUID())))) {
             cache.uuid = player.getUUID();
             update = true;
         }

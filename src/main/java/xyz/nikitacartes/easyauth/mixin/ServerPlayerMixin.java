@@ -102,6 +102,9 @@ public abstract class ServerPlayerMixin extends EntityMixin implements PlayerAut
     @Unique
     private boolean wasVanished = false;
 
+    @Unique
+    private boolean mojangVerified = false;
+
     //? if >= 1.21.9 {
     @Override
     public void easyAuth$savePlayerInfo() {
@@ -272,7 +275,18 @@ public abstract class ServerPlayerMixin extends EntityMixin implements PlayerAut
 
     @Override
     public void easyAuth$setUsingMojangAccount() {
-        isUsingMojangAccount = server.usesAuthentication() && playerEntryV1.onlineAccount == PlayerEntryV1.OnlineAccount.TRUE;
+        isUsingMojangAccount = server.usesAuthentication() &&
+                (Identity.isSeparated() ? mojangVerified : playerEntryV1.onlineAccount == PlayerEntryV1.OnlineAccount.TRUE);
+    }
+
+    @Override
+    public boolean easyAuth$isMojangVerified() {
+        return mojangVerified;
+    }
+
+    @Override
+    public void easyAuth$setMojangVerified(boolean verified) {
+        mojangVerified = verified;
     }
 
     /**
@@ -372,6 +386,8 @@ public abstract class ServerPlayerMixin extends EntityMixin implements PlayerAut
         newPlayerAuth.easyAuth$setAuthenticated(oldPlayerAuth.easyAuth$isAuthenticated());
 
         newPlayerAuth.easyAuth$setPlayerEntryV1(oldPlayerAuth.easyAuth$getPlayerEntryV1());
+        newPlayerAuth.easyAuth$setMojangVerified(oldPlayerAuth.easyAuth$isMojangVerified());
+        newPlayerAuth.easyAuth$setUsingMojangAccount();
     }
 
     @Override

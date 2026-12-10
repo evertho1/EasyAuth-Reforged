@@ -219,6 +219,15 @@ public class ExtendedConfigV1 extends ConfigTemplate {
 
     @Comment("""
             
+            Only for online-mode=true servers with premiumAutoLogin: decide on every connection whether it is premium,
+            so a premium and an offline player with the same name are two separate players (own uuid, inventory and password).
+            Premium clients (they send the Mojang uuid of the name) get online authentication and never need a password.
+            Offline clients get the offline uuid and have to register.
+            Offline playerdata is NOT migrated to the online uuid. If false, the first join fixes the account type of a name.""")
+    public boolean separatePremiumAndOfflineIdentities = true;
+
+    @Comment("""
+            
             IP Limit Settings - Restrict the number of accounts that can be registered/logged in from the same IP address.""")
     public IpLimitSettings ipLimit = new IpLimitSettings();
 
@@ -291,6 +300,11 @@ public class ExtendedConfigV1 extends ConfigTemplate {
             
             Read timeout in milliseconds.""")
         public int readTimeout = 5000;
+
+        @Comment("""
+            
+            How long a name -> uuid answer is reused, in seconds. Older answers are still used if the API fails.""")
+        public int cacheExpirySeconds = 86400;
     }
 
     @ConfigSerializable
