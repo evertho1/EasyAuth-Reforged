@@ -5,7 +5,7 @@
 
 Players who aren't authenticated can't place blocks, move, type commands or use their inventory. **Server-side only:** players don't need it on their client.
 
-[CurseForge](https://www.curseforge.com/minecraft/mc-mods/easyauth-reforged), [Modrinth](https://modrinth.com/mod/easyauth-reforged)
+Forge port by [Notreve](https://modrinth.com/user/notreve) · [CurseForge](https://www.curseforge.com/minecraft/mc-mods/easyauth-reforged), [Modrinth](https://modrinth.com/mod/easyauth-reforged)
 
 ### Features
 - Auto login for players who own Minecraft
@@ -77,7 +77,7 @@ A Total of 53 strings are used in the mod
 
 ### Contributors
 
-* All credit for EasyAuth goes to @NikitaCartes and its contributors below. This fork only adds the Forge 1.20.1 port.
+* All credit for EasyAuth goes to @NikitaCartes and its contributors below. This fork only adds the Forge 1.20.1 port, made by [Notreve](https://modrinth.com/user/notreve).
 
 * Many thanks for @samolego, author of SimpleAuth, for his mod, and his permission for creating this fork
   - For Minecraft 1.16 and below you can check [original repository](https://github.com/samolego/SimpleAuth).
