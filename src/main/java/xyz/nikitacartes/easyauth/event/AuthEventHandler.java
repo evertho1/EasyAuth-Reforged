@@ -448,7 +448,7 @@ public class AuthEventHandler {
         lastAcceptedPacketByPlayer.remove(playerUuid);
 
         PlayerAuth playerAuth = (PlayerAuth) player;
-        playerAuth.easyAuth$getPacketBuffer().clear();
+        playerAuth.easyAuth$getPacketBuffer().discard();
         if (playerAuth.easyAuth$canSkipAuth())
             return;
 

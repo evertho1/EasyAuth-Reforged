@@ -40,9 +40,28 @@ public class PacketBuffer {
         return packets.isEmpty();
     }
 
-    public synchronized void clear() {
+    private synchronized void clear() {
         packets.clear();
         bytes = 0;
+    }
+
+    /**
+     * Drops the held packets without handling them (the player left or logged out before the login).
+     */
+    public synchronized void discard() {
+        //? if < 1.20.2 {
+        /*// The payload is a copy of the network buffer that only its handler would release
+        for (Packet<?> packet : packets) {
+            if (packet instanceof ServerboundCustomPayloadPacket custom) {
+                try {
+                    custom.getData().release();
+                } catch (RuntimeException ignored) {
+                    // already released
+                }
+            }
+        }
+        *///?}
+        clear();
     }
 
     private synchronized List<Packet<?>> drain() {

@@ -362,7 +362,7 @@ public abstract class ServerPlayerMixin extends EntityMixin implements PlayerAut
                 });
             }
         } else {
-            packetBuffer.clear();
+            packetBuffer.discard();
             if (config.vanishUntilAuth) {
                 wasVanished = VanishIntegration.isVanished(player);
                 VanishIntegration.setVanished(player, true);
