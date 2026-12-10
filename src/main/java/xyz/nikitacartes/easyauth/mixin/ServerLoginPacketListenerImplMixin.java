@@ -168,7 +168,11 @@ public abstract class ServerLoginPacketListenerImplMixin {
     private ServerLoginPacketListenerImpl.State getReadyState() {
         //? if >= 1.20.2 {
         return ServerLoginPacketListenerImpl.State.VERIFYING;
-        //?} else {
+        //?} elif forge {
+        /*// Forge's own offline login goes through NEGOTIATING (FML handshake and PlayerNegotiationEvent, where
+        // mods such as LuckPerms pre-load the user). tick() moves it to READY_TO_ACCEPT afterwards.
+        return ServerLoginPacketListenerImpl.State.NEGOTIATING;
+        *///?} else {
         /*return ServerLoginPacketListenerImpl.State.READY_TO_ACCEPT;
         *///?}
     }
