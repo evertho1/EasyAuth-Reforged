@@ -2,7 +2,7 @@
 
 Fork não oficial do EasyAuth (NikitaCartes, MIT) para Forge 1.20.1. Branch local `forge-1.20.1` (a partir de `stonecutter-backport`, 3.5.2). Nada é enviado ao GitHub.
 
-## Estado: fase 1 CONCLUÍDA (build limpo + boot até `Done`)
+## Estado: fase 1 CONCLUÍDA (build + boot) e fase 2 CONCLUÍDA (join de cliente offline provado; premium só manual)
 - Jar: `versions/1.20.1-forge/build/libs/easyauth-reforged-forge-1.20.1-3.5.2.jar` (~22 MB, com libs em jarJar: argon2, bcrypt, leveldb, mysql, postgres, sqlite, mixinextras-forge; mongodb/hocon sombreados).
 - Boot em `run-server-test/` (gitignore): Forge 47.4.28, online-mode=true, RCON 25576, porta 25566: `Done (19–45 s)`, 0 falhas de mixin (`FAILED during APPLY|was not applied|Mixin apply failed|Exception` = 0 ocorrências), configs criadas em `config/EasyAuth/*.conf` (main, extended, storage, technical, translation), `/login /register /auth /account` existem (RCON `help`; `/logout` exige jogador, não aparece no RCON). Parada limpa via RCON `stop`.
 - NÃO testado: join de cliente (fase 2), `/reload`, hook de login offline→UUID, Fabric 1.20 após as mudanças (ver "Verificações pendentes").
@@ -33,4 +33,18 @@ Tudo abaixo foi provado por build ou boot test, salvo onde marcado **não verifi
 
 ## Verificações pendentes
 - Fabric `1.20`: NÃO compilado (`release version 25 not supported`: só há JDK 21 instalado; os builds Fabric/NeoForge exigem JDK 25). Verificação estática: o código gerado pelo Stonecutter em `versions/1.20/build/generated/...` mantém `@ModifyArgs` ativo e o ramo forge comentado. Falta compilar com JDK 25 (Fabric `1.20` e NeoForge) para confirmar que as mudanças compartilhadas (`EasyLogger`, `ServerPlayerMixin`, stubs) não quebraram nada.
-- Fase 2: join de cliente premium + offline com HeadlessMC (modo `online-mode=true`).
+
+## Fase 2 (2026-12-09): join de cliente, `online-mode=true`
+Cliente: HeadlessMC, Forge 1.20.1-47.4.28 sem o mod (pack `t18-min`, só hmc-specifics), conta offline. Servidor em `run-server-test` (porta 25566).
+- **BUG achado e corrigido** (commit "alias SRG f_143433_"): no 1º join o servidor CAIU (crash report) com `@Shadow field field_29182 was not located in ServerPlayer$1`. Os mixins lazy só aplicam quando a classe carrega (1º jogador), então o boot "limpo" da fase 1 não pegava. Campo sintético `this$0` vira `f_143433_` em runtime no Forge (reobf não remapeia). Correção: `aliases = {"this$0", "f_143433_"}` em `ServerPlayer$1Mixin`. **Lição: mixin só prova no join; testar sempre com jogador.**
+- **Teste 1 OK**: `ReforgedTst01` (offline) entra sem "Failed to verify username"; recebe `Use /register <password> <password> to claim this account.`; `/register` -> `You are now authenticated.`; reconecta -> `You have a valid session. No need to log in.` (auto-login por sessão/IP); `/logout` -> `You are not authenticated! Use /login`; `/login` -> authenticated. Não medido: bloqueio de movimento/chat antes do register (só a mensagem de prompt).
+- **Teste 2 (nome premium `Notch`/`jeb_`)**: com a config padrão (`prevent-offline-players-with-online-usernames=false`) o offline com nome premium ENTRA como offline (log: `Player Notch has a Mojang account, but UUID mismatch: expected ..., got ...`) e precisaria registrar: quem registrar primeiro "toma" o nome. Com `prevent-offline-players-with-online-usernames=true` (+ `auth reload`) é REJEITADO: `Failed to log in: Invalid session (Try restarting your game and the launcher)`. Recomendação: ligar essa opção em servidor real com premium.
+- **Teste 3 OK**: cliente Forge 1.20.1 COM o jar do mod entra e autentica igual (sem mismatch de canal; `IGNORE_SERVER_VERSION` ok). Observação: no cliente com o mod apareceu o `LoadingErrorScreen` do Forge (sem exceção no log; não investigado se é do mod ou do hmc-specifics); "Proceed to main menu" e o join funcionam. Mod é server-only: não instalar no cliente.
+- Servidor no Windows: `run.bat` via `Start-Process` falha por aspas; subir com `java @user_jvm_args.txt @libraries/net/minecraftforge/forge/1.20.1-47.4.28/win_args.txt nogui` (RCON `stop` para parar).
+
+## Teste manual do caminho premium (para o usuário)
+1. Servidor com `online-mode=true`, mod instalado, config padrão (`premium-auto-login=true` em main.conf).
+2. Entrar com o cliente oficial, conta Mojang paga, nome exato da conta.
+3. Esperado: entra direto, SEM pedir senha nem /register; `/data get entity @s UUID` ou o log `UUID of player ... is` mostra o UUID ONLINE (o da conta, não o offline `OfflinePlayer:<nome>`); log sem "UUID mismatch".
+4. Depois, com a conta offline do mesmo nome (cliente cracked) e `prevent-offline-players-with-online-usernames=true`: deve ser recusado ("Invalid session").
+5. Repetir com outro nome não premium (cracked): deve pedir /register.
