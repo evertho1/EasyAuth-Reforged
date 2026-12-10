@@ -84,3 +84,43 @@ Testes em `run-server-test` (`online-mode=true`, HeadlessMC `t18-min`, contas of
 - **Pendência: join travado intermitente** no cliente de teste (3 em ~27 joins com `online-mode=true`; 0 em 9 com `online-mode=false`, amostra pequena demais para concluir). O servidor chega a `NEGOTIATING` e envia o handshake FML (proxy TCP: mesmos bytes de um join bom), o cliente não responde nada e fecha aos 30 s; o 2º clique entraria. Threads dos dois lados ociosas. Suspeita (não provada): travada do próprio cliente. Observar no teste com cliente real; se aparecer, repetir o controle com `online-mode=false` (~20 joins).
 - Ambiente deixado: `mods` só com EasyAuth; LuckPerms/GriefLogger/libs em `run-server-test/mods-off`; o banco ganhou jogadores de teste (`LpTst*`, `SqTst*`, `CtrlTst*`, `OffTst*`, `PxTst*`).
 - Servidor Atlas LITE (`..\EasyAuth Reforged\servidor-teste`) não foi tocado: falta pôr o jar novo e devolver o GriefLogger (há cópia em `run-server-test/mods-off`).
+
+## Fase 3b (2026-12-09): correção 1 FEITA (identidade decidida por conexão), commit `f37d068`
+
+### Desenho
+- Opção nova em `extended.conf`: `separate-premium-and-offline-identities` (padrão `true`; ausente em config antiga = `true`). Só vale com `online-mode=true`, `premium-auto-login=true` e `forced-offline-uuid=false` (`utils/Identity.isSeparated`). Com `false` volta o comportamento do upstream.
+- `checkPremium`: nome válido + UUID do cliente = UUID Mojang do nick → autenticação online vanilla; qualquer outra coisa → offline. Cliente com UUID v3 ou sem UUID nem consulta a API (offline direto), salvo com `prevent-offline-players-with-online-usernames=true`. A marca `online_account` não decide mais (só `offline-by-default=true` ainda exige marca `TRUE`; `/auth markAsOnline|Offline` não tem outro efeito neste modo).
+- "É premium" = a conexão passou pela autenticação vanilla (`interfaces/ConnectionAuth` no `Connection`), nunca o banco. A conexão premium não grava na entrada do nome: senha, UUID, IP/sessão continuam sendo só da offline. Premium também ignora o bloqueio por tentativas e a checagem de maiúsculas do nick.
+- Sem migração de playerdata/stats/advancements offline→online neste modo (senão a original herdava o inventário da pirata).
+- Cache nick→UUID: memória + `EasyAuth/mojang-cache.json`, validade `mojang-api-settings.cache-expiry-seconds` (86400); resposta com menos de 60 s é reaproveitada mesmo sem bater. API falhando: usa o cache vencido; sem cache, UUID v4 → autenticação online, v3/sem → offline (com `prevent=true` → online, falha fechada). O `catch` do modo antigo segue a mesma regra.
+
+### Impacto em dados
+- Formato do banco igual (uma linha por nick = identidade offline). Bancos existentes continuam; a coluna `uuid` é corrigida para o offline no próximo join offline.
+- Conta original que antes jogava com UUID offline (nick marcado `FALSE`) passa a entrar com o UUID online, **sem o inventário antigo** (os arquivos `world/*/<uuid offline>` continuam lá: renomear à mão se quiser). Servidor que migrou de offline e quer a migração automática: opção `false`.
+- OP, whitelist, LuckPerms e claims são por UUID: as duas contas têm permissões separadas. `/op nick`, `/whitelist add nick` resolvem para um só dos UUIDs.
+
+### Join travado (pendência da 3a)
+- Hipótese "API falhou e o servidor mandou criptografia a cliente offline": **refutada**. Nos logs dos travados (`CtrlTst06`, `PxTst08`, `SqTst01`) não há `checkPremium error` e o servidor enviou o handshake FML completo, o que só acontece no caminho offline. Causa continua desconhecida (suspeita: cliente de teste).
+- Agora há log do tempo da consulta (`debug=true`) e aviso em falha.
+
+### Testes (run-server-test, `debug=true`)
+Premium **simulado**: servidor e cliente com `-Dminecraft.api.{auth,account,session,services}.host=http://127.0.0.1:8765` (servidor de sessão falso) e cliente com `hmc.offline.uuid=<UUID Mojang>`; sonda de protocolo para o hello com UUID arbitrário. O HeadlessMC sem essa chave manda um UUID v4 fixo (`22689332-...`).
+- Pirata `nottreve_` com o nick marcado `TRUE`: UUID `fcf3576e-...`, pede `/register`.
+- Original (simulada) depois do registro da pirata: `continues with online authentication`, UUID `e4ebbbd0-...`, `You are using an online account`, inventário vazio (a pirata tinha 7 diamantes e continuou com eles). Banco intacto.
+- Pirata do mesmo IP depois da original: pede `/login` (não herda sessão).
+- API fora: pirata entra offline em milissegundos; nick nunca visto com UUID v4 vai para a autenticação online (recusa, sem travar).
+- `prevent=true`: pirata com nick premium recebe criptografia (recusada); nick sem conta entra offline.
+- **Duas com o mesmo nick ao mesmo tempo (só observado, não alterado):** do mesmo IP ficam as duas online (`list uuids` mostra os dois UUIDs); comandos por nome (`data get entity nottreve_`) pegam só uma. De outro IP, a segunda é recusada com `Player nottreve_ is already online!` (`prevent-another-location-kick`, por nome). Decisão com o usuário.
+- Não testado: conta Mojang real, Fabric/NeoForge (sem JDK 25), respawn após morte da premium.
+
+### Roteiro de teste manual (conta real `nottreve_`)
+Servidor `..\EasyAuth Reforged\servidor-teste` (já com o jar novo e o GriefLogger), cliente em `127.0.0.1`.
+1. Apague o estado antigo do nick: no console, `auth remove nottreve_` (opcional, só para ver o `/register` de novo).
+2. Ordem A: entre com a pirata `nottreve_` → pede `/register`; pegue um item; saia. Entre com a conta original → entra direto, sem senha, sem o item. No console `data get entity nottreve_ UUID` / log `UUID of player nottreve_ is e4ebbbd0-...`.
+3. Ordem B: saia das duas, entre de novo com a original e depois com a pirata → a pirata pede `/login` e tem o item dela.
+4. Esperado em qualquer ordem: nunca `Invalid session` para a pirata, nunca pedido de senha para a original.
+
+### Resultado dos joins em série (cliente novo a cada join, LuckPerms instalado)
+- `online-mode=true`: pirata `nottreve_` com API fora entrou (pede `/login`); 16 de 20 nicks novos entraram, **4 travaram** com a consulta à API respondendo em 170–570 ms; LuckPerms sem `Invalid player data`, `/register` ok.
+- Controle `online-mode=false` (login 100% vanilla/Forge, o mod não toca): 13 de 15, **2 travaram**. Conclusão: a travada **não vem do login do mod**; thread dump mostra o cliente ocioso na tela `Connecting`. Suspeita: cliente de teste/Forge (não provada; observar no cliente real).
+- Ambiente restaurado: `online-mode=true`, `debug=false`, `mods` só com o EasyAuth novo; backup em `run-server-test/backup-fase3b/` (inclui o banco de antes desta fase). O banco atual tem `nottreve_` com a senha de teste `Teste12345` e jogadores `J3b*`/`C3b*`.
