@@ -202,31 +202,35 @@ tasks.register<Copy>("collectJars") {
     dependsOn("build")
 }
 
+// Publishing: EasyAuth Reforged's own pages (never the original EasyAuth projects).
+// Real upload only with -PpublishForReal=true and both tokens set; anything else is a dry run.
 publishMods {
     val modrinthToken = System.getenv("MODRINTH_TOKEN") ?: ""
     val curseforgeToken = System.getenv("CURSEFORGE_TOKEN") ?: ""
+    val forReal = (findProperty("publishForReal")?.toString() == "true")
 
-    file = tasks.jar.get().archiveFile
-    dryRun = modrinthToken.isEmpty() || curseforgeToken.isEmpty()
+    // reobfJar is the SRG jar with jarJar, the one that runs on a server; tasks.jar is the dev jar
+    file = tasks.named<Jar>("reobfJar").flatMap { it.archiveFile }
+    dryRun = !forReal || modrinthToken.isEmpty() || curseforgeToken.isEmpty()
 
     displayName = "${property("display_name")} $dynamicVersion"
     version = dynamicVersion
 
-    changelog = rootProject.file("RELEASE_NOTE.md").readText()
-    type = STABLE
+    changelog = rootProject.file("RELEASE_NOTE_REFORGED.md").readText()
+    type = BETA
     modLoaders.add("forge")
 
     val targets = property("supported_versions").toString()
 
     modrinth {
-        projectId = "aZj58GfX"
+        projectId = "bfJWCROv" // modrinth.com/project/easyauth-reforged
         accessToken = modrinthToken
         minecraftVersionList(targets)
         optional("luckperms")
     }
 
     curseforge {
-        projectId = "503866"
+        projectId = "1864461" // authors.curseforge.com/#/projects/1864461
         accessToken = curseforgeToken
         minecraftVersionList(targets)
         optional("luckperms")
