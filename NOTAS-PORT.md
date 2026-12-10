@@ -2,7 +2,7 @@
 
 Fork não oficial do EasyAuth (NikitaCartes, MIT) para Forge 1.20.1. Branch local `forge-1.20.1` (a partir de `stonecutter-backport`, 3.5.2). Nada é enviado ao GitHub.
 
-## Estado: fase 1 CONCLUÍDA (build + boot) e fase 2 CONCLUÍDA (join de cliente offline provado; premium só manual)
+## Estado (2026-12-09): fases 1, 2, 3a, 3b e 3c CONCLUÍDAS; teste manual do usuário APROVADO. Próximo: preparar a publicação (beta)
 - Jar: `versions/1.20.1-forge/build/libs/easyauth-reforged-forge-1.20.1-3.5.2.jar` (~22 MB, com libs em jarJar: argon2, bcrypt, leveldb, mixinextras-forge; drivers mysql/postgres/sqlite como recursos em `META-INF/easyauth-jdbc/`; mongodb/hocon sombreados).
 - Boot em `run-server-test/` (gitignore): Forge 47.4.28, online-mode=true, RCON 25576, porta 25566: `Done (19–45 s)`, 0 falhas de mixin (`FAILED during APPLY|was not applied|Mixin apply failed|Exception` = 0 ocorrências), configs criadas em `config/EasyAuth/*.conf` (main, extended, storage, technical, translation), `/login /register /auth /account` existem (RCON `help`; `/logout` exige jogador, não aparece no RCON). Parada limpa via RCON `stop`.
 - NÃO testado: join de cliente (fase 2), `/reload`, hook de login offline→UUID, Fabric 1.20 após as mudanças (ver "Verificações pendentes").
@@ -146,3 +146,12 @@ Servidor `..\EasyAuth Reforged\servidor-teste` (já com o jar novo e o GriefLogg
 - `WARN handleDisconnection() called twice` aparece uma vez por kick; é inofensivo (o mesmo já sai nas recusas de login).
 - Em aberto: servidor lotado recusa o dono antes do kick; conta Mojang real e mensagem em pt-BR não vistas em jogo.
 - Teste: no Git Bash, `-Chat "/register ..."` precisa de `MSYS2_ARG_CONV_EXCL='*'` (senão vira caminho); sair de um servidor no cliente de teste é `disconnect`, não `menu`.
+
+## Teste manual do usuário APROVADO (2026-12-09)
+Jar com `3f8d4ce` no Atlas LITE (`servidor-teste`, 300+ mods, `online-mode=true`, conexão em `127.0.0.1`), conta original real `nottreve_` e pirata com o mesmo nick. Os quatro casos passaram:
+1. original entra direto, sem senha;
+2. pirata com o mesmo nick pede /register e é outro personagem;
+3. pirata parado na tela de login é derrubado quando a original entra;
+4. pirata já logado: a original é recusada.
+
+Ainda em aberto, sem bloquear a beta: a causa do join que travava às vezes (o pirata comum já não consulta a API da Mojang), Fabric/NeoForge sem compilar com JDK 25.
