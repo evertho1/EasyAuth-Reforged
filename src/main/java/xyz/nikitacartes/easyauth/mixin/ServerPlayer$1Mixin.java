@@ -32,7 +32,8 @@ public class ServerPlayer$1Mixin {
     //?} else {
 
     /*@Final
-    @Shadow(remap = false, aliases = {"this$0"})
+    // f_143433_ = nome SRG do campo sintetico this$0 em runtime no Forge 1.20.1 (reobf nao remapeia campo sintetico)
+    @Shadow(remap = false, aliases = {"this$0", "f_143433_"})
     ServerPlayer field_29182;
 
     @Inject(method = "sendInitialData(Lnet/minecraft/world/inventory/AbstractContainerMenu;Lnet/minecraft/core/NonNullList;Lnet/minecraft/world/item/ItemStack;[I)V",
