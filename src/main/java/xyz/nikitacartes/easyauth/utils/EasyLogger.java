@@ -12,11 +12,22 @@ public class EasyLogger {
     public static final Logger LOGGER = LoggerFactory.getLogger("EasyAuth");
 
     static void log(Level level, String message) {
-        LOGGER.atLevel(level).log(("[EasyAuth]: " + message));
+        write(level, "[EasyAuth]: " + message);
     }
 
     static void log(Level level, String message, Throwable e) {
-        LOGGER.atLevel(level).log("[EasyAuth]: {}\n{}", message, ExceptionUtils.getStackTrace(e));
+        write(level, "[EasyAuth]: " + message + "\n" + ExceptionUtils.getStackTrace(e));
+    }
+
+    // Plain level dispatch: slf4j's fluent atLevel() is missing on older runtimes (Forge 1.20.1).
+    private static void write(Level level, String text) {
+        switch (level) {
+            case ERROR -> LOGGER.error(text);
+            case WARN -> LOGGER.warn(text);
+            case INFO -> LOGGER.info(text);
+            case DEBUG -> LOGGER.debug(text);
+            case TRACE -> LOGGER.trace(text);
+        }
     }
 
     public static void LogInfo(String message) {

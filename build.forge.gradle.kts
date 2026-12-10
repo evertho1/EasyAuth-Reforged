@@ -3,6 +3,8 @@ import java.util.concurrent.TimeUnit
 plugins {
     id("java")
     id("java-library")
+    kotlin("jvm") version "2.4.0"
+    id("com.google.devtools.ksp") version "2.3.9"
     id("net.neoforged.moddev.legacyforge") version "2.0.149"
     id("dev.kikugie.fletching-table.lexforge") version "0.1.0-alpha.22"
     id("com.gradleup.shadow") version "9.4.2"
@@ -90,7 +92,7 @@ fun DependencyHandlerScope.implementAndJarJar(notation: String, version: String)
 dependencies {
     // LuckPerms is server-side; compile-only, optional at runtime.
     compileOnly("net.luckperms:api:${property("luckperms_version")}")
-    annotationProcessor("org.spongepowered:mixin:0.8.5:processor")
+    annotationProcessor("org.spongepowered:mixin:0.8.7:processor")
     compileOnly(annotationProcessor("io.github.llamalad7:mixinextras-common:0.5.4")!!)
     implementAndJarJar("io.github.llamalad7:mixinextras-forge:0.5.4", "0.5.4")
 
@@ -130,6 +132,10 @@ tasks.shadowJar {
 }
 
 tasks.jar {
+    // Forge 1.20.1 has no [[mixins]] in mods.toml: mixin configs are declared in the jar manifest.
+    manifest {
+        attributes("MixinConfigs" to "easyauth.mixins.json")
+    }
     from("LICENSE")
     dependsOn(tasks.shadowJar)
     from(zipTree(tasks.shadowJar.get().archiveFile)) {

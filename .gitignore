@@ -26,3 +26,4 @@ bin/
 
 run/
 /versions/*/src/
+run-server-test/
