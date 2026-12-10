@@ -31,11 +31,11 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-easyauth-
 
-      - name: Build
-        run: ./gradlew build collectJars
+      - name: Build (Forge 1.20.1 only)
+        run: ./gradlew :1.20.1-forge:build
 
       - name: Upload build artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: Artifacts
-          path: build/libs
+          name: EasyAuth-Reforged-forge-1.20.1
+          path: versions/1.20.1-forge/build/libs/easyauth-reforged-forge-1.20.1-*[0-9].jar
