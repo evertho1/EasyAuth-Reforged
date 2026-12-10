@@ -32,5 +32,5 @@ Tudo abaixo foi provado por build ou boot test, salvo onde marcado **não verifi
 - Aviso inofensivo no boot: `Missing metadata in pack mod:easyauth` (falta `pack.mcmeta`; opcional).
 
 ## Verificações pendentes
-- Compilar a variante Fabric `1.20` (e idealmente NeoForge) para confirmar que as mudanças compartilhadas (`EasyLogger`, `ServerPlayerMixin`, stubs) não quebraram nada.
+- Fabric `1.20`: NÃO compilado (`release version 25 not supported`: só há JDK 21 instalado; os builds Fabric/NeoForge exigem JDK 25). Verificação estática: o código gerado pelo Stonecutter em `versions/1.20/build/generated/...` mantém `@ModifyArgs` ativo e o ramo forge comentado. Falta compilar com JDK 25 (Fabric `1.20` e NeoForge) para confirmar que as mudanças compartilhadas (`EasyLogger`, `ServerPlayerMixin`, stubs) não quebraram nada.
 - Fase 2: join de cliente premium + offline com HeadlessMC (modo `online-mode=true`).
