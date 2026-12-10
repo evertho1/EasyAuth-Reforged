@@ -2,24 +2,35 @@
 
 Fork não oficial do EasyAuth (NikitaCartes, MIT) para Forge 1.20.1. Branch local `forge-1.20.1` (a partir de `stonecutter-backport`, 3.5.2). Nada é enviado ao GitHub.
 
-## Feito (fase 1)
-- Variante Stonecutter `1.20.1-forge` (`settings.gradle.kts`), constante `forge` em `stonecutter.gradle.kts`.
-- `build.forge.gradle.kts`: ModDevGradle legacyforge 2.0.149, Forge `1.20.1-47.4.28`, Mixin 0.8.5 + MixinExtras 0.5.4 (jarJar), refmap `easyauth.refmap.json`, `release 17` (toolchain JDK 21), jar `easyauth-reforged-forge-1.20.1-<versão>.jar`.
-- `EasyAuthForge.java` (tudo dentro de `//? if forge`), `META-INF/mods.toml` (`displayTest=IGNORE_SERVER_VERSION`, `[47,)`), AT `accesstransformer/easyauth.1.20.1.cfg` (nomes Mojang).
-- Condicionais `neoforge` em integrations/LangConfigV1/StoneCutterUtils agora cobrem `neoforge || forge`.
+## Estado: fase 1 CONCLUÍDA (build limpo + boot até `Done`)
+- Jar: `versions/1.20.1-forge/build/libs/easyauth-reforged-forge-1.20.1-3.5.2.jar` (~22 MB, com libs em jarJar: argon2, bcrypt, leveldb, mysql, postgres, sqlite, mixinextras-forge; mongodb/hocon sombreados).
+- Boot em `run-server-test/` (gitignore): Forge 47.4.28, online-mode=true, RCON 25576, porta 25566: `Done (19–45 s)`, 0 falhas de mixin (`FAILED during APPLY|was not applied|Mixin apply failed|Exception` = 0 ocorrências), configs criadas em `config/EasyAuth/*.conf` (main, extended, storage, technical, translation), `/login /register /auth /account` existem (RCON `help`; `/logout` exige jogador, não aparece no RCON). Parada limpa via RCON `stop`.
+- NÃO testado: join de cliente (fase 2), `/reload`, hook de login offline→UUID, Fabric 1.20 após as mudanças (ver "Verificações pendentes").
 
-## Suposições a verificar no 1º build
-- Plugin Fletching Table `dev.kikugie.fletching-table.lexforge` existe? Senão, gerar a lista de mixins de outro jeito.
-- O ModDevGradle legacy converte o AT de nomes Mojang para SRG?
-- DSL `mixin { add(...); config(...) }`; artefato `mixinextras-forge`; fontes compilam em Java 17?
+## Receita Forge 1.20.1 (provada)
+Tudo abaixo foi provado por build ou boot test, salvo onde marcado **não verificado**.
 
-## Lacunas conhecidas (Forge)
-- `forcedOfflineUuid` (`AuthEventHandler.onPreLogin`) não é ligado (igual ao NeoForge; no Fabric vem de QUERY_START).
-- Sem Floodgate/Vanish/server-translations (stubs, igual ao NeoForge). LuckPerms via API nativa.
-- `/reload` recarrega configs via `AddReloadListenerEvent`.
+**Toolchain (funcionou):** Stonecutter 0.9.2 (settings), Gradle 9.5.1, JDK 21 Temurin como toolchain com `options.release = 17`; plugins `net.neoforged.moddev.legacyforge` 2.0.149, `dev.kikugie.fletching-table.lexforge` 0.1.0-alpha.22 (existe; **exige** os plugins `kotlin("jvm")` 2.4.0 e `com.google.devtools.ksp` 2.3.9, senão: `Mixin annotation processing requires KSP plugin`), Forge `1.20.1-47.4.28`. Config do nó: `versions("1.20.1-forge" to "1.20.1").buildscript("build.forge.gradle.kts")` + constante `forge` (`constants.match(sufixo, "fabric","neoforge","forge")`).
+**Esqueleto do `build.forge.gradle.kts`:** `legacyForge { version = "1.20.1-47.4.28"; accessTransformers.from(at); runs{server()}; mods{...} }`; `mixin { add(sourceSets.main, "easyauth.refmap.json"); config("easyauth.mixins.json") }`; `fletchingTable { mixins.create("main"){ mixin("default","easyauth.mixins.json") } }`; `annotationProcessor("org.spongepowered:mixin:0.8.7:processor")` (só compilação; runtime usa o Mixin 0.8.5 do Forge); `compileOnly(annotationProcessor("io.github.llamalad7:mixinextras-common:0.5.4"))` + jarJar `mixinextras-forge:0.5.4`; libs via `jarJar(...){ version{strictly("[v,)"); prefer(v)} }`; `shadowJar` relocando mongodb/hocon e o `jar` unindo o zip do shadow (igual ao build do NeoForge); `tasks.jar { manifest { attributes("MixinConfigs" to "easyauth.mixins.json") } }` (**obrigatório**: Forge 1.20.1 não lê `[[mixins]]` do mods.toml; sem isso os mixins nem carregam). `reobfJar` (automático) gera `build/libs/*.jar` com refmap em SRG (`m_142589_`, etc.) e move o jar "dev" para `build/devlibs`. Filtro no `processResources`: `${refmap}`→`easyauth.refmap.json`, `JAVA_25`→`JAVA_17`; excluir `META-INF/neoforge.mods.toml` e `fabric.mod.json` (e o build do NeoForge agora exclui `META-INF/mods.toml`).
+**Access transformer = nomes SRG (provado):** com nomes Mojang (`createFakeProfile`, `file`...) o AT foi ignorado em silêncio e o compile falhou com `createFakeProfile(GameProfile) has protected access` / `file has private access`. Verificação: `javap -p` no `build/moddev/artifacts/forge-1.20.1-47.4.28.jar` (campo `private final file` continuava assim). Nomes SRG vêm de `build/moddev/artifacts/intermediateToNamed.srg` (`grep "ServerStatsCounter/f_.* file"`). AT final: `easyauth.1.20.1.cfg` (classes `$State`, `GameProfileCache$GameProfileInfo` por nome; `m_10038_`, `f_10021_`, `f_12811_` com `public-f`, `f_8924_`, `f_9767_`). Vai para `META-INF/accesstransformer.cfg` (caminho padrão do Forge).
+**mods.toml (server-only):** `modLoader="javafml"`, `loaderVersion="[47,)"`, `displayTest="IGNORE_SERVER_VERSION"` dentro de `[[mods]]`, dependências `forge` `[47,)` e `minecraft` `[1.20.1,1.20.2)` com `mandatory=true` e `side="SERVER"`. Cliente vanilla/sem mod: **não verificado** (fase 2).
+**Erros encontrados e correção:**
+1. `Mixin annotation processing requires KSP plugin` → adicionar kotlin+ksp (acima).
+2. `java.lang.StringIndexOutOfBoundsException: Index 41 out of bounds for length 41` no `compileJava`, pilha `org.objectweb.asm.Type.getReturnTypeOffset` ← `SignaturePrinter.<init>` ← `TypeHandleASM.findField` ← `AnnotatedMixinElementHandlerShadow.registerShadow`: **bug do processador de anotações do Mixin 0.8.5** (validação de `@Shadow` de campo com descritor `Lnet/.../ServerPlayer;`). Correção: processador 0.8.7 (somente `annotationProcessor`; não vai no jar).
+3. `Unsupported JUMP opcode in initialiser` (`InvalidMixinException`, `ServerPlayerMixin`, fase Apply Initialisers) no boot: Mixin 0.8.5 rejeita salto em inicializador de campo (`x != Y.class`). Correção: mover para método estático `@Unique easyAuth$isCustomPlayer` (mudança em `ServerPlayerMixin`, vale para todas as variantes, semântica idêntica).
+4. `NoClassDefFoundError/ClassNotFoundException: org.spongepowered.asm.synthetic.args.Args$1` no boot (aparece em `OldUsersConverter`, mas vem do `@ModifyArgs` do `PlayerListMixin`): limitação conhecida do Forge 1.20.1 (classes sintéticas do Mixin não carregam). Correção: `@WrapOperation` no `teleport(DDDFF)V` **somente na variante forge** (`//? if forge {} else {}` com `/^ ^/` aninhado; as demais variantes ficam com o código original). `grep ModifyArgs` em `src`: só esse arquivo.
+5. `LOGGER.atLevel(level)` não existe no slf4j do Forge 1.20.1 (`cannot find symbol` em `EasyLogger`) → `switch` por nível (`error/warn/info/debug/trace`), igual para todas as variantes.
+6. `ConfigureProject :1.20.1-forge` demora 7–20 min na 1ª vez (o Stonecutter configura todos os nós; Loom/MDG baixam tudo). Depois, `clean build` do nó leva ~40–90 s com o daemon quente.
 
-## Próximos passos
-1. `./gradlew :1.20.1-forge:clean :1.20.1-forge:build` (JAVA_HOME = JDK 21 Temurin; lento: o Stonecutter configura todos os nós).
-2. Corrigir erros (somente builds `clean`).
-3. NOTICE.md; boot test em `run-server-test` (gitignore), RCON 25576, porta 25566; grep `FAILED during APPLY|was not applied|Mixin apply failed|Exception`; checar /login /register /auth.
-4. Não rodar teste de cliente (fase 2).
+## Mudanças em arquivos existentes
+`settings.gradle.kts` (nó), `stonecutter.gradle.kts` (constante), `integrations/{FabricPermissions,FloodgateApiHelper,VanishIntegration}.java`, `config/LangConfigV1.java`, `utils/StoneCutterUtils.java` (`neoforge || forge`; `ModList` do Forge em `net.minecraftforge.fml`), `utils/EasyLogger.java`, `mixin/ServerPlayerMixin.java`, `mixin/PlayerListMixin.java` (só forge), `build.neoforge.gradle.kts` (exclui mods.toml), `.gitignore`. Novos: `build.forge.gradle.kts`, `EasyAuthForge.java`, `META-INF/mods.toml`, `accesstransformer/easyauth.1.20.1.cfg`, `versions/1.20.1-forge/gradle.properties`, `NOTICE.md`.
+
+## Funcionalidades paradas/ausentes no Forge
+- `forcedOfflineUuid` (`AuthEventHandler.onPreLogin`) **não ligado**: no Fabric vem de `ServerLoginConnectionEvents.QUERY_START`; no NeoForge também não existe. Precisa de um mixin/hook próprio se for necessário (fase 2/3: decidir).
+- Floodgate, Vanish e server-translations: stubs (igual ao NeoForge). LuckPerms: API nativa quando carregado (não testado).
+- `/reload`: `AddReloadListenerEvent` (não testado).
+- Aviso inofensivo no boot: `Missing metadata in pack mod:easyauth` (falta `pack.mcmeta`; opcional).
+
+## Verificações pendentes
+- Compilar a variante Fabric `1.20` (e idealmente NeoForge) para confirmar que as mudanças compartilhadas (`EasyLogger`, `ServerPlayerMixin`, stubs) não quebraram nada.
+- Fase 2: join de cliente premium + offline com HeadlessMC (modo `online-mode=true`).

@@ -273,7 +273,39 @@ public abstract class PlayerListMixin {
         }
     }
     *///?} else {
-        /*@ModifyArgs(method = "placeNewPlayer(Lnet/minecraft/network/Connection;Lnet/minecraft/server/level/ServerPlayer;)V",
+    /*//? if forge {
+    /^// WrapOperation instead of ModifyArgs: Mixin's synthetic Args classes fail to load on Forge 1.20.1.
+    @WrapOperation(method = "placeNewPlayer(Lnet/minecraft/network/Connection;Lnet/minecraft/server/level/ServerPlayer;)V",
+            at = @At(value = "INVOKE", target = "Lnet/minecraft/server/network/ServerGamePacketListenerImpl;teleport(DDDFF)V"))
+    private void onPlayerConnect(net.minecraft.server.network.ServerGamePacketListenerImpl instance, double x, double y, double z, float yaw, float pitch,
+                                 Operation<Void> original, @Local(argsOnly = true) ServerPlayer player) {
+        if (config.hidePlayerCoords && !((PlayerAuth) player).easyAuth$isAuthenticated()) {
+            ((PlayerAuth) player).easyAuth$saveTrueLocation();
+            String username = getUsername(player);
+
+            CompoundTag nbtCompound = playerManager.load(player);
+            if(nbtCompound != null && nbtCompound.contains("RootVehicle", 10)) {
+                CompoundTag rootVehicle = nbtCompound.getCompound("RootVehicle");
+                CompoundTag rootRootVehicle = new CompoundTag();
+                rootRootVehicle.put("RootVehicle", rootVehicle);
+                ((PlayerAuth) player).easyAuth$setRootVehicle(rootRootVehicle);
+
+                if (rootVehicle.hasUUID("Attach")) {
+                    ((PlayerAuth) player).easyAuth$setRidingEntityUUID(rootVehicle.getUUID("Attach"));
+                    LogDebug(String.format("Saving vehicle of player %s as %s", username, rootVehicle.getUUID("Attach")));
+                }
+            }
+            onPlayerConnect(player, username);
+            x = config.worldSpawn.x;
+            y = config.worldSpawn.y;
+            z = config.worldSpawn.z;
+            yaw = config.worldSpawn.yaw;
+            pitch = config.worldSpawn.pitch;
+        }
+        original.call(instance, x, y, z, yaw, pitch);
+    }
+    ^///?} else {
+    @ModifyArgs(method = "placeNewPlayer(Lnet/minecraft/network/Connection;Lnet/minecraft/server/level/ServerPlayer;)V",
             at = @At(value = "INVOKE", target = "Lnet/minecraft/server/network/ServerGamePacketListenerImpl;teleport(DDDFF)V"))
     private void onPlayerConnect(Args args, Connection connection, ServerPlayer player) {
         if (config.hidePlayerCoords && !((PlayerAuth) player).easyAuth$isAuthenticated()) {
@@ -295,6 +327,7 @@ public abstract class PlayerListMixin {
 			onPlayerConnect(args, player, username);
         }
     }
+    //?}
     *///?}
 
     //? if >= 1.20.2 {
@@ -516,6 +549,16 @@ public abstract class PlayerListMixin {
             return null;
         }
         return original.call(nbt, world, entityProcessor);
+    }
+    *///?}
+
+    //? if forge {
+    /*@Unique
+    private void onPlayerConnect(ServerPlayer player, String username) {
+        ((PlayerAuth) player).easyAuth$setSkipAuth();
+
+        LogDebug(String.format("Teleporting player %s", username));
+        LogDebug(String.format("Spawn position of player %s is %s", username, config.worldSpawn));
     }
     *///?}
 

@@ -55,6 +55,12 @@ public abstract class ServerPlayerMixin extends EntityMixin implements PlayerAut
     @Unique
     private final ServerPlayer player = (ServerPlayer) (Object) this;
 
+    // Mixin 0.8.5 (Forge 1.20.1) rejects jump opcodes in field initialisers, so the comparison lives in a method.
+    @Unique
+    private static boolean easyAuth$isCustomPlayer(ServerPlayer player) {
+        return player.getClass() != ServerPlayer.class;
+    }
+
     @Final
     @Shadow
     public MinecraftServer server;
@@ -85,10 +91,10 @@ public abstract class ServerPlayerMixin extends EntityMixin implements PlayerAut
     PlayerEntryV1 playerEntryV1 = new PlayerEntryV1(getUsername(player));
 
     @Unique
-    private boolean canSkipAuth = this.player.getClass() != ServerPlayer.class;
+    private boolean canSkipAuth = easyAuth$isCustomPlayer(this.player);
 
     @Unique
-    private volatile boolean isAuthenticated = this.player.getClass() != ServerPlayer.class;
+    private volatile boolean isAuthenticated = easyAuth$isCustomPlayer(this.player);
 
     @Unique
     private boolean isUsingMojangAccount = false;
