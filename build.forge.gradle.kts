@@ -213,7 +213,7 @@ publishMods {
     file = tasks.named<Jar>("reobfJar").flatMap { it.archiveFile }
     dryRun = !forReal || modrinthToken.isEmpty() || curseforgeToken.isEmpty()
 
-    displayName = "${property("display_name")} $dynamicVersion"
+    displayName = "${property("display_name")} $dynamicVersion (Forge ${property("minecraft_version")})"
     version = dynamicVersion
 
     changelog = rootProject.file("RELEASE_NOTE_REFORGED.md").readText()
