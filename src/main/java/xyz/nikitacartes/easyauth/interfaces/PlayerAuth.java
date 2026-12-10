@@ -1,5 +1,7 @@
 package xyz.nikitacartes.easyauth.interfaces;
 
+import net.minecraft.network.protocol.Packet;
+import xyz.nikitacartes.easyauth.utils.PacketBuffer;
 //? if >= 1.21.6 {
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
@@ -79,6 +81,18 @@ public interface PlayerAuth {
      * Whether this player's connection passed vanilla online authentication.
      */
     boolean easyAuth$isMojangVerified();
+
+    /**
+     * Holds a custom packet until the player authenticates.
+     *
+     * @return false if the player is authenticated by now and the packet has to be handled normally
+     */
+    boolean easyAuth$bufferPacket(Packet<?> packet);
+
+    PacketBuffer easyAuth$getPacketBuffer();
+
+    void easyAuth$setPacketBuffer(PacketBuffer packetBuffer);
+
 
     void easyAuth$setMojangVerified(boolean verified);
 

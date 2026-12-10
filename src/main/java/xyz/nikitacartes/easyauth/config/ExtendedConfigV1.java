@@ -227,6 +227,13 @@ public class ExtendedConfigV1 extends ConfigTemplate {
     public boolean separatePremiumAndOfflineIdentities = true;
 
     @Comment("""
+
+            Keep the custom (mod) packets a player sends before logging in and handle them after the login,
+            instead of dropping them. Needed by mods that send a packet only once on join, like Simple Voice Chat.
+            At most 64 packets / 64 KB per player; they are discarded if the player never logs in.""")
+    public boolean bufferCustomPacketsUntilLogin = true;
+
+    @Comment("""
             
             IP Limit Settings - Restrict the number of accounts that can be registered/logged in from the same IP address.""")
     public IpLimitSettings ipLimit = new IpLimitSettings();

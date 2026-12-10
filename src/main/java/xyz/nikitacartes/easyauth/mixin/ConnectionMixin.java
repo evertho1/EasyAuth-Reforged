@@ -3,6 +3,11 @@ package xyz.nikitacartes.easyauth.mixin;
 import net.minecraft.network.Connection;
 import net.minecraft.network.PacketListener;
 import net.minecraft.network.protocol.Packet;
+//? if >= 1.20.2 {
+import net.minecraft.network.protocol.common.ServerboundCustomPayloadPacket;
+//?} else {
+/*import net.minecraft.network.protocol.game.ServerboundCustomPayloadPacket;
+*///?}
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import org.spongepowered.asm.mixin.Mixin;
@@ -41,6 +46,10 @@ public abstract class ConnectionMixin implements ConnectionAuth {
             ServerPlayer player = ((ServerGamePacketListenerImpl) listener).player;
             if (!((PlayerAuth) player).easyAuth$isAuthenticated()) {
                 if (!AuthEventHandler.isAllowedPacket(player, packet)) {
+                    if (extendedConfig.bufferCustomPacketsUntilLogin && packet instanceof ServerboundCustomPayloadPacket
+                            && !((PlayerAuth) player).easyAuth$bufferPacket(packet)) {
+                        return; // authenticated meanwhile
+                    }
                     ci.cancel();
                 }
             }

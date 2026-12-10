@@ -3,6 +3,7 @@ package xyz.nikitacartes.easyauth.mixin;
 import com.google.common.net.InetAddresses;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.Connection;
+import net.minecraft.network.protocol.Packet;
 import net.minecraft.nbt.CompoundTag;
 //? if < 1.21.6 {
 /*import net.minecraft.nbt.DoubleTag;
@@ -104,6 +105,31 @@ public abstract class ServerPlayerMixin extends EntityMixin implements PlayerAut
 
     @Unique
     private boolean mojangVerified = false;
+
+    @Unique
+    private PacketBuffer packetBuffer = new PacketBuffer();
+
+    @Override
+    public boolean easyAuth$bufferPacket(Packet<?> packet) {
+        // Same lock as the delivery, so a packet cannot be added after the login emptied the buffer
+        synchronized (packetBuffer) {
+            if (isAuthenticated) {
+                return false;
+            }
+            packetBuffer.add(getUsername(player), packet);
+            return true;
+        }
+    }
+
+    @Override
+    public PacketBuffer easyAuth$getPacketBuffer() {
+        return packetBuffer;
+    }
+
+    @Override
+    public void easyAuth$setPacketBuffer(PacketBuffer packetBuffer) {
+        this.packetBuffer = packetBuffer;
+    }
 
     //? if >= 1.21.9 {
     @Override
@@ -326,7 +352,17 @@ public abstract class ServerPlayerMixin extends EntityMixin implements PlayerAut
             player.containerMenu.broadcastFullState();
 
             VanishIntegration.setVanished(player, wasVanished);
+
+            if (!packetBuffer.isEmpty()) {
+                server.execute(() -> {
+                    // The player can have logged out or left until this task runs
+                    if (isAuthenticated && player.connection.isAcceptingMessages()) {
+                        packetBuffer.deliver(getUsername(player), player.connection);
+                    }
+                });
+            }
         } else {
+            packetBuffer.clear();
             if (config.vanishUntilAuth) {
                 wasVanished = VanishIntegration.isVanished(player);
                 VanishIntegration.setVanished(player, true);
@@ -388,6 +424,8 @@ public abstract class ServerPlayerMixin extends EntityMixin implements PlayerAut
         newPlayerAuth.easyAuth$setPlayerEntryV1(oldPlayerAuth.easyAuth$getPlayerEntryV1());
         newPlayerAuth.easyAuth$setMojangVerified(oldPlayerAuth.easyAuth$isMojangVerified());
         newPlayerAuth.easyAuth$setUsingMojangAccount();
+        // After setAuthenticated, which clears the buffer of a player that is not authenticated
+        newPlayerAuth.easyAuth$setPacketBuffer(oldPlayerAuth.easyAuth$getPacketBuffer());
     }
 
     @Override
