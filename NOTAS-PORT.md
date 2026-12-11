@@ -379,7 +379,15 @@ Continuação da passagem acima. Todos os commits são locais, no `forge-1.20.1`
   - O `administratorCache.clear()` no `/op`/`/deop` só roda para quem não fez login, que não consegue usar esses comandos: é código morto.
   - O efeito é um op removido continuar "admin" até sair, o que só importa depois de `/logout` (custom packets antes do login).
   - O upstream resolveu com cache de 60 s (`e0ee858`). Sem prova de dano, não entrou. Se entrar no futuro, portar o `e0ee858`.
-- **S18 e S19:** o texto da revisão com esses códigos não foi achado (nem no PR #1 nem em arquivo local). Perguntei à sessão que abriu esta e não houve resposta até o fim. Pendentes.
+- **S18 e S19** (texto da revisão: `Downloads/Revisão do EasyAuth Reforged (Forge 1.20.1) (export).md`, tabela perto das linhas 213–240). Viram suspeitas, sem mudança, porque não há falha reproduzida:
+  - **S18, higiene:**
+    - `LogLogin` sem checagem de nulo (`EasyLogger`);
+    - backup do config a cada save, sem limite (`ConfigTemplate`);
+    - `FileReader` do `server.properties` nunca fechado (`EasyAuth.onStartServer`). Lido uma vez na partida; o Java abre no Windows com compartilhamento de leitura e escrita, então não trava o arquivo.
+    - Correções triviais, para uma próxima fase, se o usuário quiser sem prova.
+  - **S19:** campos de `PlayerEntryV1` sem `volatile`, usados por threads diferentes. A revisão dá risco baixo, e a correção mexe em todos os campos. Sem falha observada em nenhuma regressão.
+- A revisão confirma **H** como descrito acima (local original `PlayerListMixin.java:286` e `:315`) e avisa que tirar a chamada pode quebrar o restauro da posição. Precisa de teste com mod que reaja ao `LoadFromFile`.
+- A revisão confirma **S17** como descrito acima.
 - **H (`load` duplicado com `hidePlayerCoords`):** é suspeita, sem reprodução. No 1.20.1 o ramo de `hidePlayerCoords` do `PlayerListMixin` (~linhas 280–312) chama `playerManager.load(player)` de novo só para ler o `RootVehicle`. No Forge esse `load` também refaz o `player.load(tag)` e dispara de novo o `PlayerEvent.LoadFromFile` (ver o comentário no `PlayerDataStorageLegacyMixin`). Teste sugerido: um mod/listener que conte o `LoadFromFile` por join com `hide-player-coords=true`.
 - **Não testados:**
   - conexão parada no meio do login durante a passada (coberta só pelo `PlayersCache`, por desenho);
