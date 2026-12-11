@@ -167,4 +167,4 @@ Regras: medir antes e depois; um commit por item; manter o Stonecutter (ports 1.
 5. **Pequenos:** `issueTrackerURL` do `mods.toml` apontando para o fork; mensagem de senha longa falando em bytes (S21).
 6. **Testes:** source set JUnit só no alvo `1.20.1-forge` (`isAllowedCommand`, `isTooLongToHash`, `encodeName`, permissão de fonte sem jogador).
 
-Decisões do usuário pendentes: padrão do `sessionTimeout` (K, sessão por IP com CGNAT); quando a conta nasce no banco (A2: no `/register` em vez do hello).
+Decisões do usuário (2026-12-11): padrão do `sessionTimeout` passa de 24 h para **6 h** (21600; só vale para config nova, quem já tem main.conf mantém o valor). A2: em discussão; proposta é manter a linha criada no hello (guarda status premium, tentativas e kick) e apagar periodicamente as contas sem senha antigas.
