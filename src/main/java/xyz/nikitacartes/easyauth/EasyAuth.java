@@ -119,6 +119,7 @@ public class EasyAuth {
             EasyAuth.langConfig = LangConfigV1.create();
             EasyAuth.extendedConfig = ExtendedConfigV1.create();
             EasyAuth.storageConfig = StorageConfigV1.create();
+            validateConfigs();
             return;
         }
 
@@ -134,6 +135,18 @@ public class EasyAuth {
         EasyAuth.storageConfig = StorageConfigV1.load();
 
         configMigration(configVersion);
+        validateConfigs();
+    }
+
+    // Values that would break every join are replaced (in memory) by the default, with an error in the log
+    private static void validateConfigs() {
+        // A malformed id made the hidden spawn throw in placeNewPlayer: every player not logged in was kicked
+        // with "invalid player data". A well formed id of a missing dimension is handled by vanilla.
+        String dimension = config.worldSpawn.dimension;
+        if (dimension == null || !dimension.matches("([a-z0-9_.-]+:)?[a-z0-9/._-]+")) {
+            LogError("Invalid world-spawn dimension \"" + dimension + "\" in main.conf, using minecraft:overworld");
+            config.worldSpawn.dimension = "minecraft:overworld";
+        }
     }
 
     public static void saveConfigs() {
