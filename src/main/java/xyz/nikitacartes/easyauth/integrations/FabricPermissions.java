@@ -74,8 +74,10 @@ public class FabricPermissions {
             LuckPerms api = LuckPermsProvider.get();
             ServerPlayer player = source.getPlayer();
             if (player == null) {
-                // Console / command block / RCON: treat as fully privileged.
-                return true;
+                // Not a player (console, RCON, command block, function, /execute as <non-player entity>):
+                // use the vanilla op-level fallback. The console and RCON have level 4 and still pass,
+                // but a command block or "/execute as @e[type=pig]" no longer gets every admin command.
+                return fallback;
             }
             var user = api.getUserManager().getUser(player.getUUID());
             if (user == null) {
