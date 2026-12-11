@@ -74,6 +74,30 @@ public final class AccountCleanup {
         }
     }
 
+    /**
+     * Writes only the last seen time of an account without a password, read again from the database: the entry the
+     * player holds can be older than the database (an admin may have set a password meanwhile) and must not be written.
+     */
+    public static void recordLastSeen(String username, long gameTime) {
+        try {
+            THREADPOOL.execute(() -> {
+                synchronized (PlayersCache.lockFor(username)) {
+                    try {
+                        PlayerEntryV1 current = DB.getUserData(username);
+                        if (current != null && current.password.isEmpty()) {
+                            current.lastSeenGameTime = gameTime;
+                            DB.updateUserData(current);
+                        }
+                    } catch (RuntimeException e) {
+                        LogWarn("Could not record when " + username + " was last seen: " + e);
+                    }
+                }
+            });
+        } catch (RejectedExecutionException ignored) {
+            // Server stopping: the next cleanup pass gives the account the current time
+        }
+    }
+
     private static boolean keeps(PlayerEntryV1 entry) {
         return !entry.password.isEmpty() || (entry.forcedUuid != null && !entry.forcedUuid.isEmpty());
     }

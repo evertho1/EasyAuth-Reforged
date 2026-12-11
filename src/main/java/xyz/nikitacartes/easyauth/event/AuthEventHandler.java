@@ -37,6 +37,7 @@ import xyz.nikitacartes.easyauth.storage.PlayerEntryV1;
 import xyz.nikitacartes.easyauth.integrations.FloodgateApiHelper;
 import xyz.nikitacartes.easyauth.interfaces.ConnectionAuth;
 import xyz.nikitacartes.easyauth.interfaces.PlayerAuth;
+import xyz.nikitacartes.easyauth.utils.AccountCleanup;
 import xyz.nikitacartes.easyauth.utils.Identity;
 import xyz.nikitacartes.easyauth.utils.IpLimitManager;
 import xyz.nikitacartes.easyauth.utils.PlayersCache;
@@ -458,19 +459,14 @@ public class AuthEventHandler {
         playerAuth.easyAuth$getPacketBuffer().discard();
         // The player keeps its own reference to the entry; the cache only hands it over from the login
         PlayerEntryV1 playerCache = playerAuth.easyAuth$getPlayerEntryV1();
-        PlayersCache.remove(StoneCutterUtils.getUsername(player), playerCache);
-        // Last seen, for AccountCleanup. Only accounts without a password need it written.
-        boolean writeLastSeen = false;
-        if (playerCache != null) {
-            playerCache.lastSeenGameTime = StoneCutterUtils.getServerWorld(player).getServer().overworld().getGameTime();
-            writeLastSeen = playerCache.password.isEmpty();
+        String username = StoneCutterUtils.getUsername(player);
+        PlayersCache.remove(username, playerCache);
+        // Last seen, for AccountCleanup. Only accounts without a password need it.
+        if (playerCache == null || playerCache.password.isEmpty()) {
+            AccountCleanup.recordLastSeen(username, StoneCutterUtils.getServerWorld(player).getServer().overworld().getGameTime());
         }
-        if (playerAuth.easyAuth$canSkipAuth()) {
-            if (writeLastSeen) {
-                playerCache.update();
-            }
+        if (playerAuth.easyAuth$canSkipAuth())
             return;
-        }
 
         if (playerAuth.easyAuth$isAuthenticated()) {
             playerCache.lastAuthenticatedDate = ZonedDateTime.now();
@@ -479,9 +475,6 @@ public class AuthEventHandler {
         }
         // No config check: the player can stay hidden after an admin disables hidePlayerCoords
         ((PlayerAuth) player).easyAuth$restoreTrueLocation();
-        if (writeLastSeen) {
-            playerCache.update();
-        }
     }
 
     public static boolean isSkipAllAuthChecksApplicable(ServerPlayer player) {
