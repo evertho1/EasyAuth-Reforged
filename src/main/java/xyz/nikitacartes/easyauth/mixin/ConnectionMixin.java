@@ -18,6 +18,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import xyz.nikitacartes.easyauth.event.AuthEventHandler;
 import xyz.nikitacartes.easyauth.interfaces.ConnectionAuth;
 import xyz.nikitacartes.easyauth.interfaces.PlayerAuth;
+import xyz.nikitacartes.easyauth.utils.PacketBuffer;
 
 import static xyz.nikitacartes.easyauth.EasyAuth.extendedConfig;
 
@@ -46,9 +47,16 @@ public abstract class ConnectionMixin implements ConnectionAuth {
             ServerPlayer player = ((ServerGamePacketListenerImpl) listener).player;
             if (!((PlayerAuth) player).easyAuth$isAuthenticated()) {
                 if (!AuthEventHandler.isAllowedPacket(player, packet)) {
-                    if (extendedConfig.bufferCustomPacketsUntilLogin && packet instanceof ServerboundCustomPayloadPacket
-                            && !((PlayerAuth) player).easyAuth$bufferPacket(packet)) {
-                        return; // authenticated meanwhile
+                    boolean buffered = false;
+                    if (extendedConfig.bufferCustomPacketsUntilLogin && packet instanceof ServerboundCustomPayloadPacket) {
+                        if (!((PlayerAuth) player).easyAuth$bufferPacket(packet)) {
+                            return; // authenticated meanwhile
+                        }
+                        buffered = true; // the buffer now owns it (and frees it if it has no room)
+                    }
+                    if (!buffered) {
+                        // Cancelling skips handle(), which is what frees a custom payload before 1.20.2
+                        PacketBuffer.release(packet);
                     }
                     ci.cancel();
                 }
