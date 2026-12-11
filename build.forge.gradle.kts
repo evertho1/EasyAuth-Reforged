@@ -245,3 +245,22 @@ fun runGit(vararg args: String): String? = try {
     proc.waitFor(5, TimeUnit.SECONDS)
     if (proc.exitValue() == 0) proc.inputStream.bufferedReader().readText().trim().takeIf { it.isNotBlank() } else null
 } catch (_: Exception) { null }
+
+// Unit tests, only for this target: plain Java, outside the Stonecutter sources (src/testForge, not src/test),
+// so the other targets do not try to compile them.
+sourceSets.test {
+    java.setSrcDirs(listOf(rootProject.file("src/testForge/java")))
+    resources.setSrcDirs(emptyList<File>())
+}
+
+legacyForge.addModdingDependenciesTo(sourceSets.test.get())
+
+dependencies {
+    testImplementation(platform("org.junit:junit-bom:5.11.4"))
+    testImplementation("org.junit.jupiter:junit-jupiter")
+    testRuntimeOnly("org.junit.platform:junit-platform-launcher")
+}
+
+tasks.test {
+    useJUnitPlatform()
+}

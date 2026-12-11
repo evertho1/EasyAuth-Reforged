@@ -16,7 +16,7 @@ import static xyz.nikitacartes.easyauth.utils.EasyLogger.LogDebug;
 public class MojangApi {
     // The name is checked before the usernameRegexp, so it can contain any character vanilla allows
     // ('?', '#', '/', '"', '{' ...). Encode it so it stays one path segment and URI.create does not throw.
-    private static String encodeName(String username) {
+    static String encodeName(String username) {
         return URLEncoder.encode(username, StandardCharsets.UTF_8).replace("+", "%20");
     }
 
