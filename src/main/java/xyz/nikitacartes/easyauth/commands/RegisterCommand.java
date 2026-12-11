@@ -8,6 +8,7 @@ import net.minecraft.server.level.ServerPlayer;
 import xyz.nikitacartes.easyauth.integrations.FabricPermissions;
 import xyz.nikitacartes.easyauth.storage.PlayerEntryV1;
 import xyz.nikitacartes.easyauth.interfaces.PlayerAuth;
+import xyz.nikitacartes.easyauth.utils.AuthHelper;
 import xyz.nikitacartes.easyauth.utils.StoneCutterUtils;
 import xyz.nikitacartes.easyauth.utils.IpLimitManager;
 
@@ -128,6 +129,9 @@ public class RegisterCommand {
         } else if (pass1.length() > extendedConfig.maxPasswordLength && extendedConfig.maxPasswordLength != -1) {
             langConfig.maxPasswordChars.send(source, extendedConfig.maxPasswordLength);
             return 0;
+        } else if (AuthHelper.isTooLongToHash(pass1)) {
+            langConfig.maxPasswordChars.send(source, AuthHelper.MAX_PASSWORD_BYTES);
+            return 0;
         }
 
         // Check IP limit before allowing registration
@@ -155,18 +159,30 @@ public class RegisterCommand {
         langConfig.registerSuccess.send(source);
         // player.getServer().getPlayerManager().sendToAll(new PlayerListS2CPacket(PlayerListS2CPacket.Action.ADD_PLAYER, player));
 
+        // Hash off the server thread, then write the entry back on the server thread
+        // (the entry is also read and written there, e.g. on logout).
         THREADPOOL.submit(() -> {
-            playerData.password = hashPassword(pass1.toCharArray());
-            playerData.registrationDate = ZonedDateTime.now();
-            playerData.lastIp = playerAuth.easyAuth$getIpAddress();
-            playerData.lastAuthenticatedDate = ZonedDateTime.now();
-            playerAuth.easyAuth$setPlayerEntryV1(playerData);
-            playerData.update();
-            
-            // Invalidate IP cache after registration
-            IpLimitManager.invalidateCache(playerData.lastIp);
+            String hash = hashPassword(pass1.toCharArray());
+            source.getServer().execute(() -> {
+                if (hash == null) {
+                    // Nothing was saved: don't leave the player logged in on an account without a password.
+                    LogRegister("Player " + username + "{" + player.getStringUUID() + "} could not be registered: password hashing failed");
+                    playerAuth.easyAuth$setAuthenticated(false);
+                    player.connection.disconnect(langConfig.unknownError.get());
+                    return;
+                }
+                playerData.password = hash;
+                playerData.registrationDate = ZonedDateTime.now();
+                playerData.lastIp = playerAuth.easyAuth$getIpAddress();
+                playerData.lastAuthenticatedDate = ZonedDateTime.now();
+                playerAuth.easyAuth$setPlayerEntryV1(playerData);
+                playerData.update();
 
-            LogRegister("Player " + username + "{" + player.getStringUUID() + "} successfully registered with password: " + playerData.password);
+                // Invalidate IP cache after registration
+                IpLimitManager.invalidateCache(playerData.lastIp);
+
+                LogRegister("Player " + username + "{" + player.getStringUUID() + "} successfully registered");
+            });
         });
         return 0;
     }

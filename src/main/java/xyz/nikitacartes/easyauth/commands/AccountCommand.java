@@ -155,14 +155,23 @@ public class AccountCommand {
         } else if (newPass.length() > extendedConfig.maxPasswordLength && extendedConfig.maxPasswordLength != -1) {
             langConfig.maxPasswordChars.send(source, extendedConfig.maxPasswordLength);
             return 0;
+        } else if (AuthHelper.isTooLongToHash(newPass)) {
+            langConfig.maxPasswordChars.send(source, AuthHelper.MAX_PASSWORD_BYTES);
+            return 0;
         }
         // Different thread to avoid lag spikes
         THREADPOOL.submit(() -> {
             if (AuthHelper.checkPassword(playerAuth, oldPass.toCharArray()) == AuthHelper.PasswordOptions.CORRECT) {
                 // Changing password
 
+                String hash = AuthHelper.hashPassword(newPass.toCharArray());
+                if (hash == null) {
+                    // Keep the old password instead of storing null
+                    langConfig.unknownError.send(source);
+                    return;
+                }
                 PlayerEntryV1 playerEntry = playerAuth.easyAuth$getPlayerEntryV1();
-                playerEntry.password = AuthHelper.hashPassword(newPass.toCharArray());
+                playerEntry.password = hash;
                 playerEntry.update();
 
                 langConfig.passwordUpdated.send(source);
