@@ -250,8 +250,17 @@ public class AuthCommand {
      * @return 0
      */
     private static int setGlobalPassword(CommandSourceStack source, String password, boolean singleUse) {
+        if (AuthHelper.isTooLongToHash(password)) {
+            langConfig.maxPasswordChars.send(source, AuthHelper.MAX_PASSWORD_BYTES);
+            return 0;
+        }
+        String hash = AuthHelper.hashPassword(password.toCharArray());
+        if (hash == null) {
+            langConfig.unknownError.send(source);
+            return 0;
+        }
         // Writing the global pass to config
-        technicalConfig.globalPassword = AuthHelper.hashPassword(password.toCharArray());
+        technicalConfig.globalPassword = hash;
         config.enableGlobalPassword = true;
         config.singleUseGlobalPassword = singleUse;
         technicalConfig.save();
@@ -338,9 +347,18 @@ public class AuthCommand {
      * @return 0
      */
     private static int registerUser(CommandSourceStack source, String username, String password) {
+        if (AuthHelper.isTooLongToHash(password)) {
+            langConfig.maxPasswordChars.send(source, AuthHelper.MAX_PASSWORD_BYTES);
+            return 0;
+        }
         THREADPOOL.submit(() -> {
+            String hash = AuthHelper.hashPassword(password.toCharArray());
+            if (hash == null) {
+                langConfig.unknownError.send(source);
+                return;
+            }
             PlayerEntryV1 playerData = DB.getUserDataOrCreate(username);
-            playerData.password = AuthHelper.hashPassword(password.toCharArray());
+            playerData.password = hash;
             playerData.registrationDate = ZonedDateTime.now();
             playerData.update();
 
@@ -358,6 +376,10 @@ public class AuthCommand {
      * @return 0
      */
     private static int updatePassword(CommandSourceStack source, String username, String password) {
+        if (AuthHelper.isTooLongToHash(password)) {
+            langConfig.maxPasswordChars.send(source, AuthHelper.MAX_PASSWORD_BYTES);
+            return 0;
+        }
         THREADPOOL.submit(() -> {
             PlayerEntryV1 playerData = DB.getUserData(username);
             if (playerData == null || playerData.password.isEmpty()) {
@@ -365,6 +387,10 @@ public class AuthCommand {
                 return;
             }
             String newPasswordHash = AuthHelper.hashPassword(password.toCharArray());
+            if (newPasswordHash == null) {
+                langConfig.unknownError.send(source);
+                return;
+            }
             playerData.password = newPasswordHash;
             playerData.update();
             

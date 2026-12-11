@@ -67,6 +67,19 @@ public class AuthHelper {
         return true;
     }
 
+    /**
+     * BCrypt only uses the first 72 bytes of a password (71 plus the terminator), and the library used here
+     * refuses longer ones. Passwords are checked against this before they are hashed.
+     */
+    public static final int MAX_PASSWORD_BYTES = 71;
+
+    public static boolean isTooLongToHash(String password) {
+        return password.getBytes(java.nio.charset.StandardCharsets.UTF_8).length > MAX_PASSWORD_BYTES;
+    }
+
+    /**
+     * @return the hash, or null if hashing failed (the error is logged)
+     */
     public static String hashPassword(char[] password) {
         return HasherBCrypt.hash(password);
     }
