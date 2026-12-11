@@ -96,6 +96,9 @@ public class AuthEventHandler {
                 || packet instanceof ServerboundConfigurationAcknowledgedPacket
                 //?} else {
                 /*|| packet instanceof ServerboundPongPacket
+                // Sent right after joining (language, skin layers, main hand, chat visibility).
+                // If it is dropped the client does not send it again until an option changes.
+                || packet instanceof ServerboundClientInformationPacket
                 *///?}
         ) {
             return true;
