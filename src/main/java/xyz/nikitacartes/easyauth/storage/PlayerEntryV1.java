@@ -124,6 +124,18 @@ public class PlayerEntryV1 {
         return gson.toJson(this);
     }
 
+    /**
+     * Same as {@link #toJson()} but with the password hash hidden, for logs and chat messages.
+     * {@link #toJson()} is what gets stored, so it must keep the hash.
+     */
+    public String toLogString() {
+        JsonObject json = gson.toJsonTree(this).getAsJsonObject();
+        if (json.has("password")) {
+            json.addProperty("password", password == null || password.isEmpty() ? "" : "<hidden>");
+        }
+        return json.toString();
+    }
+
     /*
      * Update entry in database.
      */

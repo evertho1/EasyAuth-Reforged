@@ -82,7 +82,7 @@ public class PostgreSQL implements DbApi {
 
     @Override
     public void registerUser(PlayerEntryV1 data) {
-        LogDebug("Registering new player " + data.username + ": " + data.toJson());
+        LogDebug("Registering new player " + data.username + ": " + data.toLogString());
         try {
             reconnect();
             PreparedStatement stmt = connection.prepareStatement(
@@ -93,11 +93,11 @@ public class PostgreSQL implements DbApi {
             stmt.setString(4, data.toJson());
             stmt.setString(5, data.lastIp);
             if (stmt.executeUpdate() == 0) {
-                LogError("Failed to register user " + data.username + ": " + data.toJson());
+                LogError("Failed to register user " + data.username + ": " + data.toLogString());
             }
             stmt.close();
         } catch (SQLException e) {
-            LogError("Register error: " + data.toJson(), e);
+            LogError("Register error: " + data.toLogString(), e);
         }
     }
 
@@ -138,7 +138,7 @@ public class PostgreSQL implements DbApi {
 
             resultSet.close();
             statement.close();
-            LogDebug("Retrieved player data for " + username + ": " + (playerEntry != null ? playerEntry.toJson() : "null"));
+            LogDebug("Retrieved player data for " + username + ": " + (playerEntry != null ? playerEntry.toLogString() : "null"));
             return playerEntry;
         } catch (SQLException e) {
             LogError("Error checking user in PostgreSQL DB", e);
@@ -178,7 +178,7 @@ public class PostgreSQL implements DbApi {
 
     @Override
     public boolean updateUserData(PlayerEntryV1 data) {
-        LogDebug("Updating player data for " + data.username + ": " + data.toJson());
+        LogDebug("Updating player data for " + data.username + ": " + data.toLogString());
         try {
             reconnect();
             PreparedStatement stmt = connection.prepareStatement(
@@ -190,7 +190,7 @@ public class PostgreSQL implements DbApi {
             int updatedRows = stmt.executeUpdate();
             stmt.close();
             if (updatedRows == 0) {
-                LogError("Failed to update user " + data.username + ": " + data.toJson());
+                LogError("Failed to update user " + data.username + ": " + data.toLogString());
             }
             return updatedRows > 0;
         } catch (SQLException e) {
