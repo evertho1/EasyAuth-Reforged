@@ -332,6 +332,7 @@ public abstract class ServerPlayerMixin extends EntityMixin implements PlayerAut
      */
     @Override
     public void easyAuth$setAuthenticated(boolean authenticated) {
+        boolean wasAuthenticated = isAuthenticated;
         isAuthenticated = authenticated;
 
         if (authenticated) {
@@ -350,6 +351,13 @@ public abstract class ServerPlayerMixin extends EntityMixin implements PlayerAut
             }
 
             player.containerMenu.broadcastFullState();
+
+            // The hotbar slot packet is blocked before the login (unless allowItemMoving), so the client may show
+            // another selected slot than the server uses. Resend the server's inventory state, which includes the
+            // selected slot. Not during the join itself: placeNewPlayer sends all of it once the connection is set.
+            if (!wasAuthenticated && player.connection != null) {
+                server.getPlayerList().sendAllPlayerInfo(player);
+            }
 
             VanishIntegration.setVanished(player, wasVanished);
 
