@@ -528,7 +528,7 @@ public class AuthEventHandler {
 
         String username = StoneCutterUtils.getUsername(player);
         for (String allowedCommand : extendedConfig.allowedCommands) {
-            if (command.startsWith(allowedCommand)) {
+            if (isAllowedCommand(command, allowedCommand)) {
                 LogDebug("Player " + username + " executed command " + command + " without being authenticated.");
                 return InteractionResult.PASS;
             }
@@ -548,6 +548,24 @@ public class AuthEventHandler {
     }
 
     // Player movement
+    /**
+     * Whether {@code command} is the allowed command itself or that command with arguments.
+     * A plain prefix check let "help" also allow "helpop", or "tp" allow "tpa" and "tphere".
+     */
+    static boolean isAllowedCommand(String command, String allowedCommand) {
+        if (allowedCommand == null) {
+            return false;
+        }
+        String allowed = allowedCommand.trim();
+        if (allowed.startsWith("/")) {
+            allowed = allowed.substring(1);
+        }
+        if (allowed.isEmpty()) {
+            return false;
+        }
+        return command.equals(allowed) || command.startsWith(allowed + " ");
+    }
+
     public static InteractionResult onPlayerMove(ServerPlayer player) {
         // Player will fall if enabled (prevent fly kick)
         // Otherwise, movement should be disabled
