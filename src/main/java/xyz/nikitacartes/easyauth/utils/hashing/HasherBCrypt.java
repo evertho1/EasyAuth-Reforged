@@ -15,7 +15,7 @@ public class HasherBCrypt {
     public static boolean verify(char[] password, String hashed) {
         try {
             return BCrypt.verifyer().verify(password, hashed).verified;
-        } catch (Error e) {
+        } catch (Error | RuntimeException e) {
             LogError("password verification error", e);
         }
         return false;
@@ -30,7 +30,7 @@ public class HasherBCrypt {
     public static String hash(char[] password) {
         try {
             return BCrypt.withDefaults().hashToString(12, password);
-        } catch (Error e) {
+        } catch (Error | RuntimeException e) {
             LogError("password hashing error", e);
         }
         return null;

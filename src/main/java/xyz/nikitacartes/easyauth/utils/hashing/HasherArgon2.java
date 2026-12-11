@@ -19,7 +19,7 @@ public class HasherArgon2 {
     public static boolean verify(char[] password, String hashed) {
         try {
             return HASHER.verify(hashed, password);
-        } catch (Error e) {
+        } catch (Error | RuntimeException e) {
             LogError("password verification error", e);
         }
         return false;
@@ -34,7 +34,7 @@ public class HasherArgon2 {
     public static String hash(char[] password) {
         try {
             return HASHER.hash(10, 65536, 1, password);
-        } catch (Error e) {
+        } catch (Error | RuntimeException e) {
             LogError("password hashing error", e);
         }
         return null;
