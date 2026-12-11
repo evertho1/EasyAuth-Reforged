@@ -6,15 +6,23 @@ import javax.net.ssl.HttpsURLConnection;
 import java.io.IOException;
 import java.net.HttpURLConnection;
 import java.net.URI;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.util.UUID;
 
 import static xyz.nikitacartes.easyauth.EasyAuth.extendedConfig;
 import static xyz.nikitacartes.easyauth.utils.EasyLogger.LogDebug;
 
 public class MojangApi {
+    // The name is checked before the usernameRegexp, so it can contain any character vanilla allows
+    // ('?', '#', '/', '"', '{' ...). Encode it so it stays one path segment and URI.create does not throw.
+    private static String encodeName(String username) {
+        return URLEncoder.encode(username, StandardCharsets.UTF_8).replace("+", "%20");
+    }
+
     public static boolean isValidUsername(String username) throws IOException {
         LogDebug("Checking player " + username + " for premium status");
-        HttpsURLConnection httpsURLConnection = (HttpsURLConnection) URI.create(extendedConfig.mojangApiSettings.url + username).toURL().openConnection();
+        HttpsURLConnection httpsURLConnection = (HttpsURLConnection) URI.create(extendedConfig.mojangApiSettings.url + encodeName(username)).toURL().openConnection();
         httpsURLConnection.setRequestMethod("GET");
         httpsURLConnection.setConnectTimeout(extendedConfig.mojangApiSettings.connectionTimeout);
         httpsURLConnection.setReadTimeout(extendedConfig.mojangApiSettings.readTimeout);
@@ -39,7 +47,7 @@ public class MojangApi {
     }
 
     public static UUID getUuid(String username) throws IOException {
-        HttpsURLConnection httpsURLConnection = (HttpsURLConnection) URI.create(extendedConfig.mojangApiSettings.url + username).toURL().openConnection();
+        HttpsURLConnection httpsURLConnection = (HttpsURLConnection) URI.create(extendedConfig.mojangApiSettings.url + encodeName(username)).toURL().openConnection();
         httpsURLConnection.setRequestMethod("GET");
         httpsURLConnection.setConnectTimeout(extendedConfig.mojangApiSettings.connectionTimeout);
         httpsURLConnection.setReadTimeout(extendedConfig.mojangApiSettings.readTimeout);
