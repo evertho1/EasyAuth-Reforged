@@ -456,6 +456,8 @@ public class AuthEventHandler {
 
         PlayerAuth playerAuth = (PlayerAuth) player;
         playerAuth.easyAuth$getPacketBuffer().discard();
+        // The player keeps its own reference to the entry; the cache only hands it over from the login
+        PlayersCache.remove(StoneCutterUtils.getUsername(player), playerAuth.easyAuth$getPlayerEntryV1());
         if (playerAuth.easyAuth$canSkipAuth())
             return;
 

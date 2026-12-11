@@ -43,6 +43,16 @@ public class PlayersCache {
         return playerEntryV1;
     }
 
+    /**
+     * Removes the entry only if it is still this one. Another connection with the same name may have put a
+     * newer entry since, and that one must stay: it is read again when that connection joins.
+     */
+    public static void remove(String username, PlayerEntryV1 entry) {
+        if (entry != null) {
+            playerDataCache.remove(username, entry);
+        }
+    }
+
     public static PlayerEntryV1 getOrCreate(String username) {
         return playerDataCache.computeIfAbsent(username, PlayerEntryV1::new);
     }

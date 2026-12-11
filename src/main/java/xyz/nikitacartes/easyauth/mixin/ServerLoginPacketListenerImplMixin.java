@@ -99,6 +99,8 @@ public abstract class ServerLoginPacketListenerImplMixin {
         LogDebug("UUID of player " + username + " is " + packet.profileId());
 
         PlayerEntryV1 playerData = PlayersCache.loadOrRegister(username);
+        easyAuth$cachedName = username;
+        easyAuth$cachedEntry = playerData;
 
         if (server.usesAuthentication()) {
             if (Identity.isSeparated()) {
@@ -163,7 +165,22 @@ public abstract class ServerLoginPacketListenerImplMixin {
         }
     }
 
-    // The account type is decided by this client only, never by what an earlier join with the same name stored
+    // The PlayersCache entry this connection put. If the connection closes before the player joins, it is removed,
+    // so names that only said hello (a flood of new names, for example) do not stay in memory.
+    @Unique
+    private volatile String easyAuth$cachedName = null;
+
+    @Unique
+    private volatile PlayerEntryV1 easyAuth$cachedEntry = null;
+
+    @Inject(method = "onDisconnect", at = @At("HEAD"))
+    private void easyAuth$forgetCachedEntry(CallbackInfo ci) {
+        PlayerEntryV1 entry = easyAuth$cachedEntry;
+        if (entry != null) {
+            PlayersCache.remove(easyAuth$cachedName, entry);
+        }
+    }
+
     // Result of the Mojang API lookup made off the Netty thread for this connection, used when the hello runs again
     @Unique
     private volatile Boolean easyAuth$lookupResult = null;
@@ -171,6 +188,7 @@ public abstract class ServerLoginPacketListenerImplMixin {
     @Unique
     private volatile boolean easyAuth$lookupPending = false;
 
+    // The account type is decided by this client only, never by what an earlier join with the same name stored
     @Unique
     private void easyAuth$decidePerConnection(ServerboundHelloPacket packet, PlayerEntryV1 playerData, CallbackInfo ci) {
         String username = packet.name();
