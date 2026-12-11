@@ -377,8 +377,9 @@ public abstract class ServerPlayerMixin extends EntityMixin implements PlayerAut
             if (kickTimer <= 0 && player.connection.isAcceptingMessages()) {
                 player.connection.disconnect(langConfig.timeExpired.get());
             } else {
-                // Sending authentication prompt every 10 seconds
-                if (kickTimer % (extendedConfig.authenticationPromptInterval * 20) == 0) {
+                // Sending authentication prompt every authenticationPromptInterval seconds (10 by default).
+                // A value of 0 or less in the config would divide by zero on every tick, so treat it as 1 second.
+                if (kickTimer % (Math.max(1L, extendedConfig.authenticationPromptInterval) * 20) == 0) {
                     this.easyAuth$sendAuthMessage();
                 }
                 --kickTimer;
