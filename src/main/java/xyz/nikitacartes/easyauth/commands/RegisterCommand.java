@@ -12,7 +12,13 @@ import xyz.nikitacartes.easyauth.utils.AuthHelper;
 import xyz.nikitacartes.easyauth.utils.StoneCutterUtils;
 import xyz.nikitacartes.easyauth.utils.IpLimitManager;
 
+import net.minecraft.server.MinecraftServer;
+
 import java.time.ZonedDateTime;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.RejectedExecutionException;
 
 import static com.mojang.brigadier.arguments.StringArgumentType.getString;
 import static com.mojang.brigadier.arguments.StringArgumentType.string;
@@ -21,6 +27,7 @@ import static net.minecraft.commands.Commands.literal;
 import static xyz.nikitacartes.easyauth.EasyAuth.*;
 import static xyz.nikitacartes.easyauth.utils.AuthHelper.checkGlobalPassword;
 import static xyz.nikitacartes.easyauth.utils.AuthHelper.hashPassword;
+import static xyz.nikitacartes.easyauth.utils.EasyLogger.LogError;
 import static xyz.nikitacartes.easyauth.utils.EasyLogger.LogRegister;
 
 
@@ -85,26 +92,75 @@ public class RegisterCommand {
         }
 
         if (config.enableGlobalPassword && config.singleUseGlobalPassword) {
-            if (checkGlobalPassword(globalPassword.toCharArray())) {
-                return register(source, pass1, pass2);
-            } else {
-                PlayerEntryV1 playerData = playerAuth.easyAuth$getPlayerEntryV1();
-
-                playerData.loginTries++;
-                if (playerData.loginTries >= config.maxLoginTries && config.maxLoginTries != -1) { // Player exceeded maxLoginTries
-                    String username = StoneCutterUtils.getUsername(player);
-                    LogRegister("Player " + username + " exceeded global password tries limit.");
-                    playerData.lastKickedDate = ZonedDateTime.now();
-                    playerData.loginTries = 0;
-                    playerData.update();
-                    player.connection.disconnect(langConfig.wrongGlobalPassword.get());
-                    return 0;
-                }
-                langConfig.wrongGlobalPassword.send(source);
+            // BCrypt takes a noticeable time, and a player who has not logged in can send this, so the global
+            // password is checked off the server thread and the result is applied back on it, like /login does.
+            UUID uuid = player.getUUID();
+            if (!pendingGlobalChecks.add(uuid)) {
+                // The previous /register of this player is still being checked
                 return 0;
+            }
+            MinecraftServer server = source.getServer();
+            try {
+                THREADPOOL.submit(() -> {
+                    Boolean correct;
+                    try {
+                        correct = checkGlobalPassword(globalPassword.toCharArray());
+                    } catch (RuntimeException e) {
+                        LogError("Global password check failed for " + StoneCutterUtils.getUsername(player), e);
+                        correct = null;
+                    }
+                    Boolean result = correct;
+                    server.execute(() -> {
+                        try {
+                            applyGlobalPasswordResult(source, player, playerAuth, result, pass1, pass2);
+                        } finally {
+                            pendingGlobalChecks.remove(uuid);
+                        }
+                    });
+                });
+            } catch (RejectedExecutionException e) {
+                pendingGlobalChecks.remove(uuid);
+                langConfig.unknownError.send(source);
             }
         }
         return 0;
+    }
+
+    // Players whose global password is being checked right now, so a spammed /register cannot queue many hashes
+    private static final Set<UUID> pendingGlobalChecks = ConcurrentHashMap.newKeySet();
+
+    // Runs on the server thread with the result of the global password check
+    private static void applyGlobalPasswordResult(CommandSourceStack source, ServerPlayer player, PlayerAuth playerAuth,
+                                                  Boolean correct, String pass1, String pass2) {
+        // The player may have left, or logged in another way, while the password was checked
+        if (player.hasDisconnected() || playerAuth.easyAuth$isAuthenticated()) {
+            return;
+        }
+        if (correct == null) {
+            langConfig.unknownError.send(source);
+            return;
+        }
+        if (correct) {
+            try {
+                register(source, pass1, pass2);
+            } catch (CommandSyntaxException e) {
+                LogError("Register after the global password check failed", e);
+            }
+            return;
+        }
+        PlayerEntryV1 playerData = playerAuth.easyAuth$getPlayerEntryV1();
+
+        playerData.loginTries++;
+        if (playerData.loginTries >= config.maxLoginTries && config.maxLoginTries != -1) { // Player exceeded maxLoginTries
+            String username = StoneCutterUtils.getUsername(player);
+            LogRegister("Player " + username + " exceeded global password tries limit.");
+            playerData.lastKickedDate = ZonedDateTime.now();
+            playerData.loginTries = 0;
+            playerData.update();
+            player.connection.disconnect(langConfig.wrongGlobalPassword.get());
+            return;
+        }
+        langConfig.wrongGlobalPassword.send(source);
     }
 
     // Method called for hashing the password & writing to DB
