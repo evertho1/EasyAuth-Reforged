@@ -96,7 +96,7 @@ public class LangConfigV1 extends ConfigTemplate {
     public TranslatableText invalidUuid = new TranslatableText("invalidUuid");
     public TranslatableText noForcedUuid = new TranslatableText("noForcedUuid");
 
-    private static Map<String, String> translations = new HashMap<>();
+    private static volatile Map<String, String> translations = new HashMap<>();
 
     public LangConfigV1() {
         super("translation.conf", """
@@ -130,29 +130,47 @@ public class LangConfigV1 extends ConfigTemplate {
     }
 
     public static void loadTranslations(String language) {
-        ClassLoader classLoader = LangConfigV1.class.getClassLoader();
-        InputStream defaultLanguage = classLoader.getResourceAsStream("data/easyauth/lang/" + language + ".json");
-
-        if (defaultLanguage == null) {
-            LogError("Failed to load default language " + language + ".json. Using en_us.json instead.");
-            defaultLanguage = classLoader.getResourceAsStream("data/easyauth/lang/en_us.json");
-        }
-
-        if (defaultLanguage == null) {
+        // en_us first and the chosen language over it: most languages miss some keys (pt_br misses 12 of 54),
+        // and a missing key would otherwise show up in chat as the raw "text.easyauth..." key.
+        Map<String, String> loaded = new HashMap<>();
+        if (!readTranslations("en_us", loaded)) {
             LogError("Failed to load fallback language en_us.json. Messages will show translation keys.");
-            return;
+        }
+        if (!"en_us".equals(language) && !readTranslations(language, loaded)) {
+            LogError("Failed to load default language " + language + ".json. Using en_us.json instead.");
+        }
+        translations = loaded;
+    }
+
+    /**
+     * Adds the non-empty messages of a bundled language file to {@code into}.
+     *
+     * @return false if the file is not bundled
+     */
+    private static boolean readTranslations(String language, Map<String, String> into) {
+        InputStream stream = LangConfigV1.class.getClassLoader().getResourceAsStream("data/easyauth/lang/" + language + ".json");
+        if (stream == null) {
+            return false;
         }
 
         // The files are UTF-8 (every message uses the section sign, and most languages need accents). Without an
         // explicit charset Java 17 uses the platform default, windows-1252 on most Windows servers, which shows
         // a stray "Â" before every color code and breaks accented letters.
-        try (InputStreamReader reader = new InputStreamReader(defaultLanguage, StandardCharsets.UTF_8)) {
+        try (InputStreamReader reader = new InputStreamReader(stream, StandardCharsets.UTF_8)) {
             Gson gson = new Gson();
             Type mapType = new TypeToken<Map<String, String>>() {}.getType();
 
-            translations = gson.fromJson(reader, mapType);
+            Map<String, String> messages = gson.fromJson(reader, mapType);
+            if (messages != null) {
+                messages.forEach((key, text) -> {
+                    if (text != null && !text.isEmpty()) {
+                        into.put(key, text);
+                    }
+                });
+            }
+            return true;
         } catch (Exception e) {
-            throw new RuntimeException("Failed to load default language", e);
+            throw new RuntimeException("Failed to load language " + language, e);
         }
     }
 
