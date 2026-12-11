@@ -7,6 +7,7 @@ import net.minecraft.server.level.ServerPlayer;
 import xyz.nikitacartes.easyauth.integrations.FabricPermissions;
 import xyz.nikitacartes.easyauth.storage.PlayerEntryV1;
 import xyz.nikitacartes.easyauth.utils.AuthHelper;
+import xyz.nikitacartes.easyauth.utils.Identity;
 import xyz.nikitacartes.easyauth.interfaces.PlayerAuth;
 import xyz.nikitacartes.easyauth.utils.StoneCutterUtils;
 
@@ -138,6 +139,16 @@ public class AccountCommand {
             langConfig.cannotChangePassword.send(source);
             return 0;
         }
+        if (!playerAuth.easyAuth$isAuthenticated()) {
+            langConfig.loginRequired.send(source);
+            return 0;
+        }
+        if (isSeparatedPremium(playerAuth)) {
+            // The stored password belongs to the offline player with this name. Without this check the premium
+            // owner of the name could guess it with unlimited tries, or change it, through this command.
+            langConfig.cannotChangePassword.send(source);
+            return 0;
+        }
         if (newPass.length() < extendedConfig.minPasswordLength) {
             langConfig.minPasswordChars.send(source, extendedConfig.minPasswordLength);
             return 0;
@@ -173,6 +184,17 @@ public class AccountCommand {
         ServerPlayer player = source.getPlayerOrException();
         PlayerAuth playerAuth = (PlayerAuth) player;
 
+        if (!playerAuth.easyAuth$isAuthenticated()) {
+            langConfig.loginRequired.send(source);
+            return 0;
+        }
+        if (isSeparatedPremium(playerAuth)) {
+            // Same as changePassword: the stored password is the offline player's, and a premium player
+            // with separate identities never uses the online_account flag.
+            langConfig.onlinePlayerLogin.send(source);
+            return 0;
+        }
+
         THREADPOOL.submit(() -> {
             if (AuthHelper.checkPassword(playerAuth, password.toCharArray()) == AuthHelper.PasswordOptions.CORRECT) {
                 String username = StoneCutterUtils.getUsername(player);
@@ -197,6 +219,12 @@ public class AccountCommand {
         });
 
         return 1;
+    }
+
+    // With separate identities a premium player shares the stored entry (and password) of the offline player
+    // with the same name, so it must not check or change that password.
+    private static boolean isSeparatedPremium(PlayerAuth playerAuth) {
+        return Identity.isSeparated() && playerAuth.easyAuth$isMojangVerified();
     }
 
     private static int markAsOnline(CommandSourceStack source, String password, boolean confirm) throws CommandSyntaxException {
