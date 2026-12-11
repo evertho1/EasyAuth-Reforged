@@ -14,6 +14,7 @@ import xyz.nikitacartes.easyauth.utils.EasyLogger;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.lang.reflect.Type;
+import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -142,7 +143,10 @@ public class LangConfigV1 extends ConfigTemplate {
             return;
         }
 
-        try (InputStreamReader reader = new InputStreamReader(defaultLanguage)) {
+        // The files are UTF-8 (every message uses the section sign, and most languages need accents). Without an
+        // explicit charset Java 17 uses the platform default, windows-1252 on most Windows servers, which shows
+        // a stray "Â" before every color code and breaks accented letters.
+        try (InputStreamReader reader = new InputStreamReader(defaultLanguage, StandardCharsets.UTF_8)) {
             Gson gson = new Gson();
             Type mapType = new TypeToken<Map<String, String>>() {}.getType();
 
