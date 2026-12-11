@@ -29,6 +29,7 @@ public class PacketBuffer {
         int size = size(packet);
         if (packets.size() >= MAX_PACKETS || bytes + size > MAX_BYTES) {
             LogDebug("Buffer of " + username + " is full, dropping custom packet " + id(packet));
+            release(packet);
             return;
         }
         packets.add(packet);
@@ -49,19 +50,27 @@ public class PacketBuffer {
      * Drops the held packets without handling them (the player left or logged out before the login).
      */
     public synchronized void discard() {
-        //? if < 1.20.2 {
-        /*// The payload is a copy of the network buffer that only its handler would release
         for (Packet<?> packet : packets) {
-            if (packet instanceof ServerboundCustomPayloadPacket custom) {
-                try {
-                    custom.getData().release();
-                } catch (RuntimeException ignored) {
-                    // already released
-                }
+            release(packet);
+        }
+        clear();
+    }
+
+    /**
+     * Frees a custom payload packet that will never be handled. Before 1.20.2 the payload is a copy of the network
+     * buffer (often direct memory) that only {@code handle()} releases, so a packet that is cancelled or dropped
+     * without this leaks Netty memory. From 1.20.2 the payload is already decoded and there is nothing to free.
+     */
+    public static void release(Packet<?> packet) {
+        //? if < 1.20.2 {
+        /*if (packet instanceof ServerboundCustomPayloadPacket custom) {
+            try {
+                custom.getData().release();
+            } catch (RuntimeException ignored) {
+                // already released
             }
         }
         *///?}
-        clear();
     }
 
     private synchronized List<Packet<?>> drain() {
