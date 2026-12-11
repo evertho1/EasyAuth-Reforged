@@ -149,7 +149,9 @@ public abstract class ServerLoginPacketListenerImplMixin {
                         easyAuth$acceptOffline(username, ci);
                     }
                 }
-            } catch (IOException e) {
+            } catch (IOException | RuntimeException e) {
+                // A RuntimeException (an unexpected API answer, for example) would otherwise escape the login
+                // handler and drop the connection, instead of falling back like a failed lookup.
                 LogError("checkPremium error", e);
                 // Vanilla online auth must not be started by accident for an offline client
                 UUID clientUuid = easyAuth$clientUuid(packet);
