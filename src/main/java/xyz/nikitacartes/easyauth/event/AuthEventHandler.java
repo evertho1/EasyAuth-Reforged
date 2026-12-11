@@ -473,19 +473,27 @@ public class AuthEventHandler {
         String username = StoneCutterUtils.getUsername(player);
         PlayersCache.remove(username, playerCache);
         // Last seen, for AccountCleanup. Only accounts without a password need it.
-        if (playerCache == null || playerCache.password.isEmpty()) {
-            AccountCleanup.recordLastSeen(username, StoneCutterUtils.getServerWorld(player).getServer().overworld().getGameTime());
-        }
-        if (playerAuth.easyAuth$canSkipAuth())
+        long gameTime = StoneCutterUtils.getServerWorld(player).getServer().overworld().getGameTime();
+        boolean needsLastSeen = playerCache == null || playerCache.password.isEmpty();
+        if (playerAuth.easyAuth$canSkipAuth()) {
+            if (needsLastSeen) {
+                AccountCleanup.recordLastSeen(username, gameTime);
+            }
             return;
+        }
 
         if (playerAuth.easyAuth$isAuthenticated()) {
+            // This branch already writes the whole entry: a second write of the time could land before it and be lost
+            playerCache.lastSeenGameTime = gameTime;
             playerCache.lastAuthenticatedDate = ZonedDateTime.now();
             playerCache.update();
             return;
         }
         // No config check: the player can stay hidden after an admin disables hidePlayerCoords
         ((PlayerAuth) player).easyAuth$restoreTrueLocation();
+        if (needsLastSeen) {
+            AccountCleanup.recordLastSeen(username, gameTime);
+        }
     }
 
     public static boolean isSkipAllAuthChecksApplicable(ServerPlayer player) {
