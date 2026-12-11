@@ -41,6 +41,7 @@ import xyz.nikitacartes.easyauth.utils.Identity;
 import xyz.nikitacartes.easyauth.utils.IpLimitManager;
 import xyz.nikitacartes.easyauth.utils.PlayersCache;
 import xyz.nikitacartes.easyauth.utils.StoneCutterUtils;
+import xyz.nikitacartes.easyauth.utils.Utils;
 
 //? if forge {
 /*import java.util.List;
@@ -290,13 +291,11 @@ public class AuthEventHandler {
         String incomingPlayerUsername = StoneCutterUtils.getName(profile);
         Player onlinePlayer = manager.getPlayerByName(incomingPlayerUsername);
 
-        String ip = socketAddress.toString();
-        if (ip.contains("/")) {
-            ip = ip.substring(ip.indexOf(47) + 1);
-        }
-
-        if (ip.contains(":")) {
-            ip = ip.substring(0, ip.indexOf(58));
+        // Same format as the address stored on the player (PlayerAuth#easyAuth$setIpAddress), so the comparisons
+        // below and the IP limits work. Cutting toString() at the first ':' turned every IPv6 address into "[2001".
+        String ip = Utils.getIp(socketAddress);
+        if (ip == null) {
+            ip = socketAddress.toString();
         }
 
         // The premium and the offline player of a name must never be online together. Vanilla only replaces sessions
@@ -322,7 +321,7 @@ public class AuthEventHandler {
         if ((onlinePlayer != null) && ((PlayerAuth) onlinePlayer).easyAuth$isAuthenticated() && extendedConfig.preventAnotherLocationKick) {
 
             // if joining from same IP, allow the player to join
-            if (!((PlayerAuth) onlinePlayer).easyAuth$getIpAddress().equals(ip)) {
+            if (!ip.equals(((PlayerAuth) onlinePlayer).easyAuth$getIpAddress())) {
                 return langConfig.playerAlreadyOnline.getNonTranslatable(incomingPlayerUsername);
             }
         }
