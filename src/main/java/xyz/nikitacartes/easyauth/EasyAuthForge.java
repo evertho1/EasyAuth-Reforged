@@ -2,6 +2,7 @@ package xyz.nikitacartes.easyauth;
 
 //? if forge {
 /*import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.packs.resources.PreparableReloadListener;
 import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.util.profiling.ProfilerFiller;
@@ -108,30 +109,47 @@ public class EasyAuthForge {
     }
 
     private void onBreakBlock(BlockEvent.BreakEvent event) {
+        if (!(event.getPlayer() instanceof ServerPlayer)) {
+            return;
+        }
         if (!AuthEventHandler.onBreakBlock(event.getPlayer())) {
             event.setCanceled(true);
         }
     }
 
+    // These Forge events are also fired on the client (single player, or a client that has the mod installed),
+    // with a LocalPlayer. Only ServerPlayer carries the auth state, so the cast in AuthEventHandler would throw.
     private void onUseBlock(PlayerInteractEvent.RightClickBlock event) {
+        if (!(event.getEntity() instanceof ServerPlayer)) {
+            return;
+        }
         if (AuthEventHandler.onUseBlock(event.getEntity()) == InteractionResult.FAIL) {
             event.setCanceled(true);
         }
     }
 
     private void onUseItem(PlayerInteractEvent.RightClickItem event) {
+        if (!(event.getEntity() instanceof ServerPlayer)) {
+            return;
+        }
         if (AuthEventHandler.onUseItem(event.getEntity()).getResult() == InteractionResult.FAIL) {
             event.setCanceled(true);
         }
     }
 
     private void onAttackEntity(AttackEntityEvent event) {
+        if (!(event.getEntity() instanceof ServerPlayer)) {
+            return;
+        }
         if (AuthEventHandler.onAttackEntity(event.getEntity()) == InteractionResult.FAIL) {
             event.setCanceled(true);
         }
     }
 
     private void onUseEntity(PlayerInteractEvent.EntityInteract event) {
+        if (!(event.getEntity() instanceof ServerPlayer)) {
+            return;
+        }
         if (AuthEventHandler.onUseEntity(event.getEntity()) == InteractionResult.FAIL) {
             event.setCanceled(true);
         }
