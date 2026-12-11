@@ -2,14 +2,16 @@ package xyz.nikitacartes.easyauth.utils;
 
 import xyz.nikitacartes.easyauth.storage.PlayerEntryV1;
 
-import java.util.HashMap;
+import java.util.concurrent.ConcurrentHashMap;
 
 import static xyz.nikitacartes.easyauth.EasyAuth.DB;
 import static xyz.nikitacartes.easyauth.EasyAuth.config;
 
 // PlayersCache for player data
 public class PlayersCache {
-    private static final HashMap<String, PlayerEntryV1> playerDataCache = new HashMap<>();
+    // Written from the Netty login threads (loadOrRegister in handleHello) and from the server thread,
+    // so it has to be a concurrent map: a plain HashMap can lose entries or corrupt under concurrent puts.
+    private static final ConcurrentHashMap<String, PlayerEntryV1> playerDataCache = new ConcurrentHashMap<>();
 
     public static void put(String username, PlayerEntryV1 data) {
         playerDataCache.put(username, data);
@@ -42,13 +44,7 @@ public class PlayersCache {
     }
 
     public static PlayerEntryV1 getOrCreate(String username) {
-        PlayerEntryV1 data = playerDataCache.get(username);
-
-        if (data == null) {
-            data = new PlayerEntryV1(username);
-            playerDataCache.put(username, data);
-        }
-        return data;
+        return playerDataCache.computeIfAbsent(username, PlayerEntryV1::new);
     }
 
 }
