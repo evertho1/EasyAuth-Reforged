@@ -252,3 +252,155 @@ Decisões do usuário (2026-12-11): padrão do `sessionTimeout` passa de 24 h pa
 - O G depende da API real da Mojang (`markAsOnline`); o teste agora espera a marca TRUE no banco.
 - A API real limita consultas: muitas rodadas de `s12func` no mesmo dia podem dar 429.
 - Velocidade do flood varia muito entre horários (72 s a 247 s para 2000): compare sempre referência e novo na mesma sessão.
+
+## Fase de otimização, parte 2 e relatório final (2026-12-11)
+Continuação da passagem acima. Todos os commits são locais, no `forge-1.20.1`, sem push. Jars de cada passo ficam em `run-server-test/backup-otimizacao/jars/` (`4-mojang-cleanup`, `5-s8-leave`, `6-dim`, `7-final`).
+
+### O que mudou (um commit por item)
+| Commit | Item | O que faz | Prova |
+|---|---|---|---|
+| `1ef9935` | S12 (parte 1) | consulta à Mojang fora do Netty no modo separado | medida (ver parte 1) |
+| `8f07b61` | S13 (parte 1) | senha global do `/register` conferida no pool | medida (ver parte 1) |
+| `5fbb144` | item 3 (parte 1) | `PlayersCache` solta a entrada na saída e na queda do login | medida: 2040 → 0 objetos |
+| `035d1c6` | item 3 | `mojang-cache.json` gravado fora da trava que o Netty usa para ler | medida, abaixo |
+| `385f249` | item 3 | limpeza de contas sem senha (30 dias de servidor ligado) | decisão do usuário; teste de casos, abaixo |
+| `ab72473` | item 3 | a saída grava só o "visto em", relendo o banco | falha reproduzida, abaixo |
+| `daaf4f9` | item 4, S8 | falha fechada quando o banco não lê (porte do `d5d5614`) | falha reproduzida, abaixo |
+| `626ebc3` | item 4 | dimensão malformada do `world-spawn` volta para o overworld | falha reproduzida, abaixo |
+| `bb9cc30` | decisão | `sessionTimeout` padrão de 6 h, só para config nova | decisão do usuário |
+| `46cf093` | item 6 | JUnit só no alvo `1.20.1-forge` (`src/testForge`), 7 testes | `:1.20.1-forge:test` |
+| `468e7be` | item 5 | mensagem de senha longa em bytes (S21); `issueTrackerURL` do fork | falha reproduzida, abaixo |
+
+#### `mojang-cache.json` (item 3)
+- **Antes:** `get()` e `put()` usavam a mesma trava, e o `put()` regravava o arquivo inteiro segurando essa trava. Depois do S12, `decideWithoutLookup` roda no Netty e chama `get()`.
+- **Medida:** microbenchmark com o mesmo código, um thread gravando sem parar e outro lendo a cada 1 ms.
+  - 10 mil nomes: `get()` com p50 de 25 ms e máx. de 187 ms → 0,004 ms e máx. de 0,3 ms.
+  - 50 mil nomes: p50 de 96 ms e máx. de 548 ms → 0,004 ms e máx. de 0,2 ms.
+  - Custo de gravar o arquivo: 6 ms (1 mil nomes), 15 ms (10 mil), 61 ms (50 mil), 101 ms (100 mil).
+- **Depois:** `ConcurrentHashMap` lido sem trava; só a gravação do arquivo é serializada. As decisões não mudam.
+- **Sem poda, de propósito:** apagar entradas `uuid==null` vencidas mudaria o fallback com a API fora do ar (cliente v4 com nome sabidamente não premium passaria a exigir autenticação online). O crescimento do arquivo fica como suspeita. Ele é limitado pelo rate limit da Mojang.
+
+#### Limpeza de contas sem senha (item 3, decisão do usuário)
+- **Config:** `delete-unregistered-accounts-after-days` em `extended.conf`. Padrão 30; 0 desliga.
+- **Quando roda:** 1 min depois da partida e depois a cada hora. A passada roda no pool e lê o `gameTime` do overworld e a lista de online no thread do servidor.
+- **Campo novo:** `last_seen_game_time` no JSON das 5 bases, no mesmo caminho do `forced_uuid`.
+  - Conta sem valor, ou com valor maior que o atual (mundo resetado), recebe o valor atual.
+  - A saída do jogador grava o valor só se a conta não tem senha.
+- **O que protege uma conta:** só senha ou `forcedUuid`. A marca online/offline é ignorada (opção B, com o efeito colateral aceito).
+- **Corrida com o hello:** carregar a conta (`loadOrRegister`) e apagá-la usam a mesma trava por nome (64 travas). A limpeza relê a conta dentro da trava e pula quem está no `PlayersCache` ou online.
+- **LevelDB:** `getAllData` lança exceção, então a passada sai sem fazer nada.
+- **Teste (`cleanup-test.sh`, banco de teste + 8 contas):**
+
+| Conta | Resultado |
+|---|---|
+| vencida | apagada |
+| marcada offline, vencida | apagada |
+| a 51 M ticks (dentro do prazo) | mantida |
+| com senha | mantida |
+| com `forcedUuid` | mantida |
+| sem valor | recebeu o tempo atual |
+| no futuro | recebeu o tempo atual |
+| vencida, mas online durante a passada | mantida; ganhou o tempo da saída |
+| contas antigas (69) | carimbadas na 1ª passada |
+
+- **Regressão:** `cleanup2` igual à referência.
+- **Correção `ab72473`:** a 1ª versão do gancho de saída gravava a entrada inteira da memória.
+  - Com `SQLITE_BUSY` no hello (entrada carregada vazia), a conta registrada `ReforgedTst01` ficou com a senha **vazia** depois da saída. Reproduzido com o jar `4-mojang-cleanup`.
+  - Agora o pool relê a conta sob a trava e grava só o tempo, e só se ela continua sem senha.
+
+#### S8, banco que não lê (item 4, porte do upstream `d5d5614`)
+- **Reprodução (`s8.sh`):** um python segura `BEGIN EXCLUSIVE` no `easyauth.db` por 10 s enquanto um bot entra com o nick de uma conta registrada e manda `/register` depois que o banco é liberado.
+  - **Referência `a13bd5d`:** o bot recebe "Use /register", registra e a senha do dono é trocada (`$2a$12$MEtG2…` → outra). É tomada de conta.
+  - **Novo:** o bot é desconectado com `databaseError` e a senha do dono fica intacta.
+- **Como foi portado:**
+  - `DBReadException` nas 4 bases SQL/Mongo.
+  - Hello recusa a conexão.
+  - `checkCanPlayerJoinServer` recusa com o banco fechado ou com erro de leitura.
+  - `runDbTask` nos comandos `/auth`.
+  - `/account unregister` avisa o erro.
+  - Aviso aos ops se o banco ficar fechado depois do `/reload`.
+  - Diferenças do upstream: o `LangConfigV1` do fork é plano. Usei o `databaseError` que já existia e criei `databaseUnavailable` em en_us, en_gb e ru_ru; os outros idiomas caem no en_us (AB).
+  - O LevelDB já lança `UnsupportedOperationException` em `getUserData`, então falha fechado sem mudança.
+- **Regressão:** `s8` igual à referência.
+
+#### Dimensão do `world-spawn` (item 4)
+- **Reprodução (`dim.sh`):** `hide-player-coords=true` e `dimension="Bad Dim"`.
+  - **Referência:** `ResourceLocationException` no `placeNewPlayer` e todo jogador sem login é expulso com "invalid player data", ou seja, ninguém entra.
+  - **Novo:** erro no log ao carregar o config, troca em memória para `minecraft:overworld`, e o jogador entra.
+- Dimensão bem formada mas inexistente já é tratada pelo vanilla (cai no overworld).
+
+#### S21 (item 5)
+- **Reprodução (`s21.sh`):** `/register "ç×36" "ç×36"` (72 bytes).
+  - **Referência:** "Password can be at most 71 characters long!" para uma senha de 36 caracteres.
+  - **Novo:** "Password too long: at most 71 bytes (accented letters and symbols count as 2 or more)." (en_us/en_gb/pt_br).
+- Sem aspas, o Brigadier recusa qualquer letra com acento antes do mod.
+
+### Medida antes e depois (referência `a13bd5d` × `7-final`, mesma sessão)
+**Bancada de 40 bots (`run-bench.sh`), 2 rodadas de cada, intercaladas.** Hoje o cliente mineflayer só conseguiu entrar com 11 a 15 bots por rodada (os outros: `socketClosed` no join, o mesmo gargalo do cliente da parte 1), então as amostras são pequenas.
+
+| Fase | Referência (fr1 / fr2) | Novo (fn1 / fn2) |
+|---|---|---|
+| `/register` em massa, mediana | 42 / 537 ms | 15 / 28 ms |
+| `/login` certo em série, mediana | 483 / 484 ms | 503 / 232 ms |
+| `/login` errado em série, mediana | 505 / 482 ms | 461 / 234 ms |
+| `/login` em massa, total | 880 / 837 ms | 976 / 748 ms |
+| saída em massa | 196 / 223 ms | 189 / 166 ms |
+| MSPT p95 nas fases (spark) | 29–70 ms | 14–45 ms |
+| heap depois do GC, antes → depois | 285→371 / 285→372 MB | 284→377 / 285→368 MB |
+
+- **Conclusão:** sem perda em nenhuma fase.
+  - As diferenças de login ficam dentro do ruído entre rodadas (a referência e o novo variam até 2× de uma rodada para a outra).
+  - O `/register` em massa ficou mais rápido nas duas rodadas, mas com amostra pequena. Não conto como ganho.
+  - Heap igual.
+  - A limpeza rodou durante a bancada do novo (69 contas carimbadas na 1ª passada) sem efeito visível.
+- **Os ganhos medidos desta fase são os dos cenários próprios de cada item** (S12, S13, `PlayersCache`, `mojang-cache.json`, na tabela de cima). A bancada geral mostra que nada piorou.
+- **Regressão completa (`regress.sh` + `cmpreg.sh`) no jar final `7-final`:** igual à referência. Também ficou igual depois de cada mudança de login, conexão ou dados (`cleanup2`, `s8`).
+- **JUnit:** 7/7 testes passam em `:1.20.1-forge:build`.
+
+### O que ficou de fora e por quê
+- **`IpLimitManager.ipCache` sem remoção:**
+  - Cresce só com `/register` de nomes novos vindos de IPs não isentos.
+  - No ambiente de teste não dá para provar: loopback é isento, o `server-ip` é 127.0.0.1 e abrir para outras interfaces está vetado.
+  - Fica como suspeita.
+- **Poda do `mojang-cache.json`:** muda o fallback com a API fora do ar (ver acima). Fica como suspeita.
+- **Validação de `kickTimeout`, intervalo e `maxPasswordLength`:**
+  - O intervalo ≤ 0 já é tratado como 1 s (`Math.max`).
+  - Senha acima de 71 bytes já é barrada por `isTooLongToHash`, seja qual for o `maxPasswordLength`.
+  - `kickTimeout` ≤ 0 expulsa na hora, que é o comportamento configurado, sem erro.
+  - Nada a corrigir.
+- **`ResourceLocation.tryParse`:** resolvido pela validação da dimensão na carga. As chamadas `new ResourceLocation(...)` ficaram como estão (diff mínimo, Stonecutter).
+- **S17 (op/deop):**
+  - O `administratorCache.clear()` no `/op`/`/deop` só roda para quem não fez login, que não consegue usar esses comandos: é código morto.
+  - O efeito é um op removido continuar "admin" até sair, o que só importa depois de `/logout` (custom packets antes do login).
+  - O upstream resolveu com cache de 60 s (`e0ee858`). Sem prova de dano, não entrou. Se entrar no futuro, portar o `e0ee858`.
+- **`load` duplicado com `hidePlayerCoords` (H), S18 e S19:** o texto da revisão com esses códigos não foi achado (nem no PR #1 nem em arquivo local). Perguntei à sessão que abriu esta e fico sem resposta até aqui. Pendentes.
+- **Teste JUnit da permissão de fonte sem jogador:** precisa de `CommandSourceStack` e do bootstrap do Minecraft. Ficaram só os testes de Java puro.
+- **Ficam como estavam (da parte 1):** S5 (ordem das gravações), hashes em paralelo e consulta à Mojang no Netty no modo não separado.
+
+### Pontos em que o fork se afasta do upstream (com a prova)
+1. **S12:** consulta à Mojang fora do Netty no modo separado. Medida: joins offline de 9 s → 0,6 s com a API sem resposta.
+2. **S13:** senha global do `/register` no pool. Medida: congelamento de 9–17 s → 1,4–5 s.
+3. **`PlayersCache`:** a entrada sai na saída e na queda do login. Medida: 2040 → 0 objetos.
+4. **`mojang-cache.json`** (o arquivo só existe no fork) lido sem trava. Medida: p50 de 25–96 ms → 0,004 ms.
+5. **Limpeza de contas sem senha:** decisão do usuário. O upstream não tem nada parecido (`git log --grep` por purge/clean/expire não acha). Inclui o campo `last_seen_game_time` e a trava por nome no `loadOrRegister`.
+6. **Gancho de saída grava só o "visto em":** falha reproduzida (senha apagada).
+7. **S8:** segue o `d5d5614`, com diferenças de lang (plano) e o `/account unregister`. Falha reproduzida (tomada de conta).
+8. **Validação da dimensão do `world-spawn`:** falha reproduzida (ninguém entra).
+9. **`maxPasswordBytes` (S21):** falha reproduzida (mensagem errada).
+10. **`sessionTimeout` padrão de 6 h:** decisão do usuário.
+11. **`issueTrackerURL` do fork.**
+12. **`MojangApi.encodeName` package-private e JUnit em `src/testForge`:** só testes.
+
+### Scripts novos em `run-server-test/` (fora do git)
+- `cleanup-test.sh <r>`: casos da limpeza.
+- `s8.sh <r> <jar>`: banco travado + `/register`, e admin registrando jogador online.
+- `dim.sh <r> <jar>`: dimensão malformada.
+- `s21.sh <r> <jar>`: senha de 72 bytes.
+- `fila-final.sh`: bancada final.
+- Bots: `hold.js` (entra e fica parado), `s8bot.js` (comandos com hora marcada; `CEDILHA` vira `"ç×36"`).
+- Os rótulos da bancada não podem ter hífen: viram nome de bot (`Warm<rotulo>`), e o hífen é recusado pelo `usernameRegexp`.
+
+### Armadilhas novas
+- `python -c "print('ç'*36)"` dentro de `$(...)` no Git Bash travou o python do uv. Gere texto não ASCII dentro do JS.
+- O Brigadier não aceita letras com acento em argumento sem aspas: teste senhas não ASCII entre aspas.
+- `srv.sh up ... | tee` trava (já anotado); vale também para scripts novos (`cleanup-test.sh`).
