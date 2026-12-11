@@ -163,7 +163,7 @@ public class AccountCommand {
             langConfig.maxPasswordChars.send(source, extendedConfig.maxPasswordLength);
             return 0;
         } else if (AuthHelper.isTooLongToHash(newPass)) {
-            langConfig.maxPasswordChars.send(source, AuthHelper.MAX_PASSWORD_BYTES);
+            langConfig.maxPasswordBytes.send(source, AuthHelper.MAX_PASSWORD_BYTES);
             return 0;
         }
         // Different thread to avoid lag spikes

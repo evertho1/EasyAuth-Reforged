@@ -64,6 +64,7 @@ public class LangConfigV1 extends ConfigTemplate {
     public TranslatableText accountDeleted = new TranslatableText("accountDeleted");
     public TranslatableText configurationReloaded = new TranslatableText("configurationReloaded");
     public TranslatableText maxPasswordChars = new TranslatableText("maxPasswordChars");
+    public TranslatableText maxPasswordBytes = new TranslatableText("maxPasswordBytes");
     public TranslatableText minPasswordChars = new TranslatableText("minPasswordChars");
     public TranslatableText disallowedUsername = new TranslatableText("disallowedUsername");
     public TranslatableText playerAlreadyOnline = new TranslatableText("playerAlreadyOnline");

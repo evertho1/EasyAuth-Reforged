@@ -22,6 +22,7 @@
   "text.easyauth.accountDeleted": "§aSua conta foi deletada com sucesso!",
   "text.easyauth.configurationReloaded": "§aArquivo de configuração recarregado com sucesso.",
   "text.easyauth.maxPasswordChars": "§6A senha deve possuir até %s caracteres!",
+  "text.easyauth.maxPasswordBytes": "§6Senha longa demais: no máximo %s bytes (letras com acento e símbolos contam 2 ou mais).",
   "text.easyauth.minPasswordChars": "§6A senha deve possuir pelo menos %s caracteres!",
   "text.easyauth.disallowedUsername": "§6Caracteres inválidos no nome de usuário! Expressão regular permitida: %s",
   "text.easyauth.playerAlreadyOnline": "§cO jogador %s já está online!",

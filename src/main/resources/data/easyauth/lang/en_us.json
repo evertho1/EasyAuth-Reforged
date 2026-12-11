@@ -22,6 +22,7 @@
   "text.easyauth.accountDeleted": "§aYour account has been deleted successfully!",
   "text.easyauth.configurationReloaded": "§aConfiguration file reloaded successfully.",
   "text.easyauth.maxPasswordChars": "§6Password can be at most %s characters long!",
+  "text.easyauth.maxPasswordBytes": "§6Password too long: at most %s bytes (accented letters and symbols count as 2 or more).",
   "text.easyauth.minPasswordChars": "§6Password must be at least %s characters long!",
   "text.easyauth.disallowedUsername": "§6Invalid characters in username! Allowed pattern: %s",
   "text.easyauth.playerAlreadyOnline": "§cPlayer %s is already online!",

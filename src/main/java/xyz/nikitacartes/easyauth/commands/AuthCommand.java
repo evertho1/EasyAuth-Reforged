@@ -252,7 +252,7 @@ public class AuthCommand {
      */
     private static int setGlobalPassword(CommandSourceStack source, String password, boolean singleUse) {
         if (AuthHelper.isTooLongToHash(password)) {
-            langConfig.maxPasswordChars.send(source, AuthHelper.MAX_PASSWORD_BYTES);
+            langConfig.maxPasswordBytes.send(source, AuthHelper.MAX_PASSWORD_BYTES);
             return 0;
         }
         String hash = AuthHelper.hashPassword(password.toCharArray());
@@ -361,7 +361,7 @@ public class AuthCommand {
      */
     private static int registerUser(CommandSourceStack source, String username, String password) {
         if (AuthHelper.isTooLongToHash(password)) {
-            langConfig.maxPasswordChars.send(source, AuthHelper.MAX_PASSWORD_BYTES);
+            langConfig.maxPasswordBytes.send(source, AuthHelper.MAX_PASSWORD_BYTES);
             return 0;
         }
         runDbTask(source, () -> {
@@ -403,7 +403,7 @@ public class AuthCommand {
      */
     private static int updatePassword(CommandSourceStack source, String username, String password) {
         if (AuthHelper.isTooLongToHash(password)) {
-            langConfig.maxPasswordChars.send(source, AuthHelper.MAX_PASSWORD_BYTES);
+            langConfig.maxPasswordBytes.send(source, AuthHelper.MAX_PASSWORD_BYTES);
             return 0;
         }
         runDbTask(source, () -> {

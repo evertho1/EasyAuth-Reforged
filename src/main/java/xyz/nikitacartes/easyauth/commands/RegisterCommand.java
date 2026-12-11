@@ -186,7 +186,7 @@ public class RegisterCommand {
             langConfig.maxPasswordChars.send(source, extendedConfig.maxPasswordLength);
             return 0;
         } else if (AuthHelper.isTooLongToHash(pass1)) {
-            langConfig.maxPasswordChars.send(source, AuthHelper.MAX_PASSWORD_BYTES);
+            langConfig.maxPasswordBytes.send(source, AuthHelper.MAX_PASSWORD_BYTES);
             return 0;
         }
 
