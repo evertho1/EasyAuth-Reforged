@@ -362,6 +362,19 @@ public class AuthCommand {
             playerData.registrationDate = ZonedDateTime.now();
             playerData.update();
 
+            // If the player is online, their entry is a separate object that is saved again when they leave.
+            ZonedDateTime registrationDate = playerData.registrationDate;
+            source.getServer().execute(() -> {
+                ServerPlayer player = source.getServer().getPlayerList().getPlayerByName(username);
+                if (player != null) {
+                    PlayerEntryV1 cachedEntry = ((PlayerAuth) player).easyAuth$getPlayerEntryV1();
+                    if (cachedEntry != null && cachedEntry != playerData) {
+                        cachedEntry.password = hash;
+                        cachedEntry.registrationDate = registrationDate;
+                    }
+                }
+            });
+
             langConfig.userdataUpdated.send(source);
         });
         return 0;
@@ -394,15 +407,17 @@ public class AuthCommand {
             playerData.password = newPasswordHash;
             playerData.update();
             
-            // Also update the cached PlayerEntryV1 if the player is online
-            ServerPlayer player = source.getServer().getPlayerList().getPlayerByName(username);
-            if (player != null) {
-                PlayerEntryV1 cachedEntry = ((PlayerAuth) player).easyAuth$getPlayerEntryV1();
-                if (cachedEntry != null) {
-                    cachedEntry.password = newPasswordHash;
+            // Also update the cached PlayerEntryV1 if the player is online (on the server thread)
+            source.getServer().execute(() -> {
+                ServerPlayer player = source.getServer().getPlayerList().getPlayerByName(username);
+                if (player != null) {
+                    PlayerEntryV1 cachedEntry = ((PlayerAuth) player).easyAuth$getPlayerEntryV1();
+                    if (cachedEntry != null) {
+                        cachedEntry.password = newPasswordHash;
+                    }
                 }
-            }
-            
+            });
+
             langConfig.userdataUpdated.send(source);
         });
         return 0;
@@ -562,11 +577,20 @@ public class AuthCommand {
 
             langConfig.uuidSet.send(source, username, uuid.toString());
 
-            // Kick the player if online so they rejoin with the new UUID
-            ServerPlayer player = source.getServer().getPlayerList().getPlayerByName(username);
-            if (player != null) {
-                player.connection.disconnect(langConfig.uuidChanged.get());
-            }
+            // Kick the player if online so they rejoin with the new UUID.
+            // On the server thread, and the online player's entry is updated too: it is saved again
+            // when they leave, which would otherwise write the old forced UUID back.
+            String forcedUuid = uuid.toString();
+            source.getServer().execute(() -> {
+                ServerPlayer player = source.getServer().getPlayerList().getPlayerByName(username);
+                if (player != null) {
+                    PlayerEntryV1 cachedEntry = ((PlayerAuth) player).easyAuth$getPlayerEntryV1();
+                    if (cachedEntry != null) {
+                        cachedEntry.forcedUuid = forcedUuid;
+                    }
+                    player.connection.disconnect(langConfig.uuidChanged.get());
+                }
+            });
         });
         return 1;
     }
@@ -596,11 +620,17 @@ public class AuthCommand {
 
             langConfig.uuidCleared.send(source, username);
 
-            // Kick the player if online so they rejoin with the default UUID
-            ServerPlayer player = source.getServer().getPlayerList().getPlayerByName(username);
-            if (player != null) {
-                player.connection.disconnect(langConfig.uuidChanged.get());
-            }
+            // Kick the player if online so they rejoin with the default UUID (see setUuid)
+            source.getServer().execute(() -> {
+                ServerPlayer player = source.getServer().getPlayerList().getPlayerByName(username);
+                if (player != null) {
+                    PlayerEntryV1 cachedEntry = ((PlayerAuth) player).easyAuth$getPlayerEntryV1();
+                    if (cachedEntry != null) {
+                        cachedEntry.forcedUuid = null;
+                    }
+                    player.connection.disconnect(langConfig.uuidChanged.get());
+                }
+            });
         });
         return 1;
     }
