@@ -110,8 +110,13 @@ public class AuthEventHandler {
                 packet instanceof ServerboundMovePlayerPacket.Rot ||
                 packet instanceof ServerboundMovePlayerPacket.StatusOnly ||
                 packet instanceof ServerboundMovePlayerPacket.Pos ||
-                packet instanceof ServerboundMoveVehiclePacket ||
                 packet instanceof ServerboundPlayerInputPacket) {
+            return true;
+        }
+
+        // Unlike player movement, vehicle movement has no handler that puts the player back,
+        // so a player who joins riding a boat or horse could move it around before logging in.
+        if (extendedConfig.allowMovement && packet instanceof ServerboundMoveVehiclePacket) {
             return true;
         }
 
