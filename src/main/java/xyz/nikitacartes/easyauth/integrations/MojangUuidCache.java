@@ -8,10 +8,10 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
-import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -28,7 +28,6 @@ public class MojangUuidCache {
     private static final long MIN_REFRESH_MILLIS = 60_000;
 
     private static final Gson gson = new Gson();
-    private static Map<String, Entry> cache;
 
     private static final class Entry {
         UUID uuid; // null: no Mojang account has this name
@@ -115,34 +114,56 @@ public class MojangUuidCache {
         return gameDirectory.resolve("EasyAuth").resolve("mojang-cache.json");
     }
 
-    private static synchronized Entry get(String key) {
-        if (cache == null) {
-            cache = new HashMap<>();
-            try {
-                if (Files.exists(file())) {
-                    Map<String, Entry> loaded = gson.fromJson(Files.readString(file(), StandardCharsets.UTF_8),
-                            new TypeToken<Map<String, Entry>>() {}.getType());
-                    if (loaded != null) {
-                        cache.putAll(loaded);
+    // Read from the Netty threads (decideWithoutLookup), written from the lookup pool. The file is rewritten
+    // whole on every new name, so that write must not hold the lock the Netty threads read under.
+    private static volatile ConcurrentHashMap<String, Entry> cache;
+    private static final Object WRITE_LOCK = new Object();
+
+    private static ConcurrentHashMap<String, Entry> cache() {
+        ConcurrentHashMap<String, Entry> loaded = cache;
+        if (loaded == null) {
+            synchronized (MojangUuidCache.class) {
+                loaded = cache;
+                if (loaded == null) {
+                    ConcurrentHashMap<String, Entry> fresh = new ConcurrentHashMap<>();
+                    try {
+                        if (Files.exists(file())) {
+                            Map<String, Entry> fromFile = gson.fromJson(Files.readString(file(), StandardCharsets.UTF_8),
+                                    new TypeToken<Map<String, Entry>>() {}.getType());
+                            if (fromFile != null) {
+                                fromFile.forEach((key, entry) -> {
+                                    if (key != null && entry != null) {
+                                        fresh.put(key, entry);
+                                    }
+                                });
+                            }
+                        }
+                    } catch (IOException | RuntimeException e) {
+                        LogWarn("Failed to read " + file() + ": " + e);
                     }
+                    cache = loaded = fresh;
                 }
-            } catch (IOException | RuntimeException e) {
-                LogWarn("Failed to read " + file() + ": " + e);
             }
         }
-        return cache.get(key);
+        return loaded;
     }
 
-    private static synchronized void put(String key, Entry entry) {
-        get(key); // loads the file, so it is not overwritten with a partial map
-        cache.put(key, entry);
-        try {
-            Files.createDirectories(file().getParent());
-            Path temp = file().resolveSibling("mojang-cache.json.tmp");
-            Files.writeString(temp, gson.toJson(cache), StandardCharsets.UTF_8);
-            Files.move(temp, file(), StandardCopyOption.REPLACE_EXISTING);
-        } catch (IOException e) {
-            LogWarn("Failed to write " + file() + ": " + e);
+    private static Entry get(String key) {
+        return cache().get(key);
+    }
+
+    private static void put(String key, Entry entry) {
+        ConcurrentHashMap<String, Entry> map = cache(); // loads the file, so it is not overwritten with a partial map
+        map.put(key, entry);
+        synchronized (WRITE_LOCK) {
+            try {
+                Files.createDirectories(file().getParent());
+                Path temp = file().resolveSibling("mojang-cache.json.tmp");
+                Files.writeString(temp, gson.toJson(map), StandardCharsets.UTF_8);
+                Files.move(temp, file(), StandardCopyOption.REPLACE_EXISTING);
+            } catch (IOException e) {
+                LogWarn("Failed to write " + file() + ": " + e);
+            }
         }
     }
 }
