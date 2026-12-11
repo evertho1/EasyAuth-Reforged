@@ -16,7 +16,11 @@ public abstract class SlotMixin {
     // Denying item moving etc.
     @Inject(method = "mayPickup(Lnet/minecraft/world/entity/player/Player;)Z", at = @At(value = "HEAD"), cancellable = true)
     private void canTakeItems(Player playerEntity, CallbackInfoReturnable<Boolean> cir) {
-        ServerPlayer player = (ServerPlayer) playerEntity;
+        // Only server players are tracked. Another Player (a client-side player in single player,
+        // or a fake player from another mod) would throw a ClassCastException here.
+        if (!(playerEntity instanceof ServerPlayer player)) {
+            return;
+        }
         InteractionResult result = AuthEventHandler.onTakeItem(player);
 
         if (result == InteractionResult.FAIL) {
