@@ -56,7 +56,7 @@ public class MongoDB implements DbApi {
 
     @Override
     public void registerUser(PlayerEntryV1 data) {
-        LogDebug("Registering new player " + data.username + ": " + data.toJson());
+        LogDebug("Registering new player " + data.username + ": " + data.toLogString());
         try {
             Document document = new Document("username", data.username)
                     .append("username_lower", data.usernameLowerCase)
@@ -64,10 +64,10 @@ public class MongoDB implements DbApi {
                     .append("data", data.toJson())
                     .append("last_ip", data.lastIp);
             if (collection.insertOne(document).getInsertedId() == null) {
-                LogError("Failed to insert data: " + data.toJson());
+                LogError("Failed to insert data: " + data.toLogString());
             }
         } catch (MongoCommandException e) {
-            LogError("Failed to insert data: " + data.toJson(), e);
+            LogError("Failed to insert data: " + data.toLogString(), e);
         }
     }
 
@@ -98,7 +98,7 @@ public class MongoDB implements DbApi {
                     break;
                 }
             }
-            LogDebug("Retrieved player data for " + username + ": " + (playerEntry != null ? playerEntry.toJson() : "null"));
+            LogDebug("Retrieved player data for " + username + ": " + (playerEntry != null ? playerEntry.toLogString() : "null"));
             return playerEntry;
         } catch (Exception e) {
             LogError("Error retrieving user data for " + username, e);
@@ -131,7 +131,7 @@ public class MongoDB implements DbApi {
 
     @Override
     public boolean updateUserData(PlayerEntryV1 data) {
-        LogDebug("Updating player data for " + data.username + ": " + data.toJson());
+        LogDebug("Updating player data for " + data.username + ": " + data.toLogString());
         try {
             Document document = new Document("username", data.username)
                     .append("username_lower", data.usernameLowerCase)
@@ -139,12 +139,12 @@ public class MongoDB implements DbApi {
                     .append("data", data.toJson())
                     .append("last_ip", data.lastIp);
             if (collection.replaceOne(eq("username", data.username), document).getModifiedCount() == 0) {
-                LogError("Failed to update data: " + data.toJson());
+                LogError("Failed to update data: " + data.toLogString());
                 return false;
             }
             return true;
         } catch (Exception e) {
-            LogError("Error updating user data: " + data.toJson(), e);
+            LogError("Error updating user data: " + data.toLogString(), e);
             return false;
         }
     }

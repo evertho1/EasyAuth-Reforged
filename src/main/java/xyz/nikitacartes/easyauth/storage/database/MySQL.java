@@ -146,7 +146,7 @@ public class MySQL implements DbApi {
      */
     @Override
     public void registerUser(PlayerEntryV1 data) {
-        LogDebug("Registering new player " + data.username + ": " + data.toJson());
+        LogDebug("Registering new player " + data.username + ": " + data.toLogString());
         try {
             reConnect();
             PreparedStatement preparedStatement = MySQLConnection.prepareStatement("INSERT INTO  " + config.mysql.mysqlTable + " (username, username_lower, uuid, data, last_ip) VALUES (?, ?, ?, ?, ?);");
@@ -156,11 +156,11 @@ public class MySQL implements DbApi {
             preparedStatement.setString(4, data.toJson());
             preparedStatement.setString(5, data.lastIp);
             if (preparedStatement.executeUpdate() == 0) {
-                LogError("Failed to register user " + data.username + ": " + data.toJson());
+                LogError("Failed to register user " + data.username + ": " + data.toLogString());
             }
             preparedStatement.close();
         } catch (SQLException e) {
-            LogError("Register error: " + data.toJson(), e);
+            LogError("Register error: " + data.toLogString(), e);
         }
     }
 
@@ -203,7 +203,7 @@ public class MySQL implements DbApi {
 
             resultSet.close();
             statement.close();
-            LogDebug("Retrieved player data for " + username + ": " + (playerEntry != null ? playerEntry.toJson() : "null"));
+            LogDebug("Retrieved player data for " + username + ": " + (playerEntry != null ? playerEntry.toLogString() : "null"));
             return playerEntry;
         } catch (SQLException e) {
             LogError("Error checking user registration", e);
@@ -249,7 +249,7 @@ public class MySQL implements DbApi {
      * @param data data of the player to update data for
      */
     public boolean updateUserData(PlayerEntryV1 data) {
-        LogDebug("Updating player data for " + data.username + ": " + data.toJson());
+        LogDebug("Updating player data for " + data.username + ": " + data.toLogString());
         try {
             reConnect();
             PreparedStatement preparedStatement = MySQLConnection.prepareStatement("UPDATE " + config.mysql.mysqlTable + " SET uuid = ?, data = ?, last_ip = ? WHERE username = ?;");
@@ -260,11 +260,11 @@ public class MySQL implements DbApi {
             int updatedRows = preparedStatement.executeUpdate();
             preparedStatement.close();
             if (updatedRows == 0) {
-                LogError("Failed to update user " + data.username + ": " + data.toJson());
+                LogError("Failed to update user " + data.username + ": " + data.toLogString());
             }
             return updatedRows > 0;
         } catch (SQLException e) {
-            LogError("updateUserData error: " + data.toJson(), e);
+            LogError("updateUserData error: " + data.toLogString(), e);
             return false;
         }
     }

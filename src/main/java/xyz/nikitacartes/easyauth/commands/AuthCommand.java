@@ -506,7 +506,7 @@ public class AuthCommand {
                 return;
             }
             // Send player information to the source
-            source.sendSystemMessage(Component.literal("Player Info: " + playerData.toJson()));
+            source.sendSystemMessage(Component.literal("Player Info: " + playerData.toLogString()));
         });
         return 1;
     }

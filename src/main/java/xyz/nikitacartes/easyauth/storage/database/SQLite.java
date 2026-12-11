@@ -88,7 +88,7 @@ public class SQLite implements DbApi {
 
     @Override
     public void registerUser(PlayerEntryV1 data) {
-        LogDebug("Registering new player " + data.username + ": " + data.toJson());
+        LogDebug("Registering new player " + data.username + ": " + data.toLogString());
         try {
             PreparedStatement statement = connection.prepareStatement("INSERT INTO " + config.sqlite.sqliteTable + " (username, username_lower, uuid, data, last_ip) VALUES (?, ?, ?, ?, ?);");
             statement.setString(1, data.username);
@@ -97,11 +97,11 @@ public class SQLite implements DbApi {
             statement.setString(4, data.toJson());
             statement.setString(5, data.lastIp);
             if (statement.executeUpdate() == 0) {
-                LogError("Failed to register user " + data.username + ": " + data.toJson());
+                LogError("Failed to register user " + data.username + ": " + data.toLogString());
             }
             statement.close();
         } catch (SQLException e) {
-            LogError("Error registering user: " + data.toJson(), e);
+            LogError("Error registering user: " + data.toLogString(), e);
         }
     }
 
@@ -138,7 +138,7 @@ public class SQLite implements DbApi {
 
             resultSet.close();
             statement.close();
-            LogDebug("Retrieved player data for " + username + ": " + (playerEntry != null ? playerEntry.toJson() : "null"));
+            LogDebug("Retrieved player data for " + username + ": " + (playerEntry != null ? playerEntry.toLogString() : "null"));
             return playerEntry;
         } catch (SQLException e) {
             LogError("Error checking user registration", e);
@@ -175,7 +175,7 @@ public class SQLite implements DbApi {
 
     @Override
     public boolean updateUserData(PlayerEntryV1 data) {
-        LogDebug("Updating player data for " + data.username + ": " + data.toJson());
+        LogDebug("Updating player data for " + data.username + ": " + data.toLogString());
         try {
             PreparedStatement statement = connection.prepareStatement("UPDATE " + config.sqlite.sqliteTable + " SET uuid = ?, data = ?, last_ip = ? WHERE username = ?;");
             statement.setObject(1, data.uuid);
@@ -185,11 +185,11 @@ public class SQLite implements DbApi {
             int rowsAffected = statement.executeUpdate();
             statement.close();
             if (rowsAffected == 0) {
-                LogError("Failed to update user " + data.username + ": " + data.toJson());
+                LogError("Failed to update user " + data.username + ": " + data.toLogString());
             }
             return rowsAffected > 0;
         } catch (SQLException e) {
-            LogError("Error updating user data: " + data.toJson(), e);
+            LogError("Error updating user data: " + data.toLogString(), e);
             return false;
         }
     }
