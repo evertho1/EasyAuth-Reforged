@@ -3,7 +3,6 @@ package xyz.nikitacartes.easyauth.mixin;
 //? if forge {
 /*import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
-import net.minecraft.network.chat.Component;
 import net.minecraft.server.players.PlayerList;
 import xyz.nikitacartes.easyauth.event.AuthEventHandler;
 import java.net.SocketAddress;
@@ -11,6 +10,7 @@ import java.net.SocketAddress;
 import com.mojang.authlib.GameProfile;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.network.Connection;
+import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.login.ServerboundHelloPacket;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.network.ServerLoginPacketListenerImpl;
@@ -164,13 +164,51 @@ public abstract class ServerLoginPacketListenerImplMixin {
     }
 
     // The account type is decided by this client only, never by what an earlier join with the same name stored
+    // Result of the Mojang API lookup made off the Netty thread for this connection, used when the hello runs again
+    @Unique
+    private volatile Boolean easyAuth$lookupResult = null;
+
+    @Unique
+    private volatile boolean easyAuth$lookupPending = false;
+
     @Unique
     private void easyAuth$decidePerConnection(ServerboundHelloPacket packet, PlayerEntryV1 playerData, CallbackInfo ci) {
         String username = packet.name();
         boolean offlineByDefault = EasyAuth.config.offlineByDefault && playerData.onlineAccount != PlayerEntryV1.OnlineAccount.TRUE;
 
-        if (!offlineByDefault && pattern.matcher(username).matches()
-                && MojangUuidCache.needsOnlineAuth(username, easyAuth$clientUuid(packet), EasyAuth.extendedConfig.preventOfflinePlayersWithOnlineUsernames)) {
+        boolean needsOnlineAuth = false;
+        if (!offlineByDefault && pattern.matcher(username).matches()) {
+            UUID clientUuid = easyAuth$clientUuid(packet);
+            boolean preventOffline = EasyAuth.extendedConfig.preventOfflinePlayersWithOnlineUsernames;
+            Boolean decided = easyAuth$lookupResult != null ? easyAuth$lookupResult
+                    : MojangUuidCache.decideWithoutLookup(username, clientUuid, preventOffline);
+            if (decided == null) {
+                // The Mojang API has to be asked. Ask it on another thread and run this hello again with the answer,
+                // instead of holding the Netty thread, which also serves other connections, for up to the timeouts.
+                ci.cancel();
+                if (easyAuth$lookupPending) {
+                    return; // a second hello while the first one waits
+                }
+                easyAuth$lookupPending = true;
+                ServerLoginPacketListenerImpl self = (ServerLoginPacketListenerImpl) (Object) this;
+                MojangUuidCache.lookupLater(() -> {
+                    easyAuth$lookupResult = MojangUuidCache.needsOnlineAuth(username, clientUuid, preventOffline);
+                    if (!connection.isConnected()) {
+                        return;
+                    }
+                    try {
+                        self.handleHello(packet);
+                    } catch (RuntimeException e) {
+                        LogError("Login of " + username + " failed after the Mojang API lookup", e);
+                        self.disconnect(Component.translatable("multiplayer.disconnect.invalid_player_data"));
+                    }
+                });
+                return;
+            }
+            needsOnlineAuth = decided;
+        }
+
+        if (needsOnlineAuth) {
             LogDebug("Player " + username + ": connection continues with online authentication");
             ((ConnectionAuth) connection).easyAuth$setMojangVerified(!connection.isMemoryConnection());
             return;

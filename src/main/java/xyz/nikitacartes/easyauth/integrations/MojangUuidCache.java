@@ -12,6 +12,8 @@ import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 import static xyz.nikitacartes.easyauth.EasyAuth.extendedConfig;
 import static xyz.nikitacartes.easyauth.EasyAuth.gameDirectory;
@@ -45,22 +47,14 @@ public class MojangUuidCache {
      * @return true if the connection has to continue with online authentication
      */
     public static boolean needsOnlineAuth(String username, UUID clientUuid, boolean preventOffline) {
-        // Mojang uuids are random (version 4); offline uuids are name based (version 3)
-        boolean looksOnline = clientUuid != null && clientUuid.version() == 4;
-        if (!looksOnline && !preventOffline) {
-            return false;
+        Boolean decided = decideWithoutLookup(username, clientUuid, preventOffline);
+        if (decided != null) {
+            return decided;
         }
 
+        boolean looksOnline = clientUuid != null && clientUuid.version() == 4;
         String key = username.toLowerCase(Locale.ENGLISH);
         Entry cached = get(key);
-        if (cached != null) {
-            long age = System.currentTimeMillis() - cached.checkedAt;
-            boolean fresh = age < extendedConfig.mojangApiSettings.cacheExpirySeconds * 1000L;
-            if (age < MIN_REFRESH_MILLIS || (fresh && (preventOffline || (cached.uuid != null && cached.uuid.equals(clientUuid))))) {
-                return matches(cached, clientUuid, preventOffline);
-            }
-        }
-
         long start = System.currentTimeMillis();
         try {
             Entry entry = new Entry(MojangApi.getUuid(username), System.currentTimeMillis());
@@ -76,6 +70,41 @@ public class MojangUuidCache {
             // unless offline players must be kept away from online names (then fail closed).
             return looksOnline || preventOffline;
         }
+    }
+
+    /**
+     * The same decision as {@link #needsOnlineAuth}, when it can be made without asking the Mojang API.
+     *
+     * @return the decision, or null if the API has to be asked (a network call that can take seconds)
+     */
+    public static Boolean decideWithoutLookup(String username, UUID clientUuid, boolean preventOffline) {
+        // Mojang uuids are random (version 4); offline uuids are name based (version 3)
+        boolean looksOnline = clientUuid != null && clientUuid.version() == 4;
+        if (!looksOnline && !preventOffline) {
+            return false;
+        }
+
+        Entry cached = get(username.toLowerCase(Locale.ENGLISH));
+        if (cached != null) {
+            long age = System.currentTimeMillis() - cached.checkedAt;
+            boolean fresh = age < extendedConfig.mojangApiSettings.cacheExpirySeconds * 1000L;
+            if (age < MIN_REFRESH_MILLIS || (fresh && (preventOffline || (cached.uuid != null && cached.uuid.equals(clientUuid))))) {
+                return matches(cached, clientUuid, preventOffline);
+            }
+        }
+        return null;
+    }
+
+    // Mojang API lookups run here, not on the Netty thread of the connection: a Netty thread serves many
+    // connections, players already in game included, and a lookup can take up to the connect + read timeouts.
+    private static final ExecutorService LOOKUPS = Executors.newFixedThreadPool(16, runnable -> {
+        Thread thread = new Thread(runnable, "EasyAuth Mojang lookup");
+        thread.setDaemon(true);
+        return thread;
+    });
+
+    public static void lookupLater(Runnable lookup) {
+        LOOKUPS.execute(lookup);
     }
 
     private static boolean matches(Entry entry, UUID clientUuid, boolean preventOffline) {
