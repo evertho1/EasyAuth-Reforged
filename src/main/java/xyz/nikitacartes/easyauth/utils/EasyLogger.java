@@ -47,7 +47,7 @@ public class EasyLogger {
     }
 
     public static void LogDebug(String message) {
-        if (extendedConfig != null && config.debug) {
+        if (config != null && config.debug) {
             log(Level.INFO, "[DEBUG]: " + message);
         }
     }
