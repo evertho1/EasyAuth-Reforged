@@ -33,7 +33,7 @@ public class MainConfigV1 extends ConfigTemplate {
             How long to keep session (auto-logging in the player), in seconds.
             Set to -1 to disable.
             For more information, see https://github.com/NikitaCartes/EasyAuth/wiki/Sessions""")
-    public long sessionTimeout = 86400; // 24 hours
+    public long sessionTimeout = 21600; // 6 hours
 
     @Comment("""
             
