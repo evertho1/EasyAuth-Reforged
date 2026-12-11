@@ -269,6 +269,7 @@ Continuação da passagem acima. Todos os commits são locais, no `forge-1.20.1`
 | `626ebc3` | item 4 | dimensão malformada do `world-spawn` volta para o overworld | falha reproduzida, abaixo |
 | `bb9cc30` | decisão | `sessionTimeout` padrão de 6 h, só para config nova | decisão do usuário |
 | `46cf093` | item 6 | JUnit só no alvo `1.20.1-forge` (`src/testForge`), 7 testes | `:1.20.1-forge:test` |
+| `1f9b20f` | item 3 | saída de jogador autenticado sem senha grava o tempo no `update()` que já existia | corrida por desenho (duas escritas sem ordem); regressão `final8` igual |
 | `468e7be` | item 5 | mensagem de senha longa em bytes (S21); `issueTrackerURL` do fork | falha reproduzida, abaixo |
 
 #### `mojang-cache.json` (item 3)
@@ -345,7 +346,6 @@ Continuação da passagem acima. Todos os commits são locais, no `forge-1.20.1`
 | `/login` errado em série, mediana | 505 / 482 ms | 461 / 234 ms |
 | `/login` em massa, total | 880 / 837 ms | 976 / 748 ms |
 | saída em massa | 196 / 223 ms | 189 / 166 ms |
-| MSPT p95 nas fases (spark) | 29–70 ms | 14–45 ms |
 | heap depois do GC, antes → depois | 285→371 / 285→372 MB | 284→377 / 285→368 MB |
 
 - **Conclusão:** sem perda em nenhuma fase.
@@ -354,7 +354,13 @@ Continuação da passagem acima. Todos os commits são locais, no `forge-1.20.1`
   - Heap igual.
   - A limpeza rodou durante a bancada do novo (69 contas carimbadas na 1ª passada) sem efeito visível.
 - **Os ganhos medidos desta fase são os dos cenários próprios de cada item** (S12, S13, `PlayersCache`, `mojang-cache.json`, na tabela de cima). A bancada geral mostra que nada piorou.
-- **Regressão completa (`regress.sh` + `cmpreg.sh`) no jar final `7-final`:** igual à referência. Também ficou igual depois de cada mudança de login, conexão ou dados (`cleanup2`, `s8`).
+- **Regressão completa:** igual à referência em `cleanup2` (jar com `035d1c6` e `385f249` juntos), em `s8` (`ab72473` e `daaf4f9`), em `final` (`7-final`) e em `final8` (`8-final`, com `1f9b20f`). `626ebc3`, `bb9cc30` e `468e7be` só passaram pela regressão final, mais os testes `dim.sh` e `s21.sh`.
+- **MSPT do spark:** fora da tabela, porque no 1.20.1 ele não mede comandos e pacotes (ver parte 1).
+- **1ª passada da limpeza com +2000 contas sem `last_seen` (`clflood.sh`, observador `/list` por 100 s cobrindo a passada):**
+  - referência: med 2, p95 10, máx. 16 ms;
+  - `8-final`: med 2, p95 11, máx. 41 ms;
+  - nenhum travamento; a passada levou cerca de 10 s no pool.
+  - **ANOMALIA PENDENTE:** o log diz "recorded the time of 206", quando eu esperava cerca de 2069 (97 do backup + 2000 `Fl####` inseridas pelo python depois do start). Não há erro no log. É falha segura (conta sem tempo não é apagada; ela ganha o tempo numa passada seguinte), mas a causa precisa ser achada antes do release. Pistas a conferir: `getAllData` devolvendo mapa parcial sem erro; as 2000 linhas inseridas por outro processo com o servidor ligado; a contagem de `stamped`. Reproduza com `clflood.sh novo backup-otimizacao/jars/8-final.jar` e, depois do stop, conte com sqlite3 quantas linhas têm `last_seen_game_time`.
 - **JUnit:** 7/7 testes passam em `:1.20.1-forge:build`.
 
 ### O que ficou de fora e por quê
@@ -373,7 +379,12 @@ Continuação da passagem acima. Todos os commits são locais, no `forge-1.20.1`
   - O `administratorCache.clear()` no `/op`/`/deop` só roda para quem não fez login, que não consegue usar esses comandos: é código morto.
   - O efeito é um op removido continuar "admin" até sair, o que só importa depois de `/logout` (custom packets antes do login).
   - O upstream resolveu com cache de 60 s (`e0ee858`). Sem prova de dano, não entrou. Se entrar no futuro, portar o `e0ee858`.
-- **`load` duplicado com `hidePlayerCoords` (H), S18 e S19:** o texto da revisão com esses códigos não foi achado (nem no PR #1 nem em arquivo local). Perguntei à sessão que abriu esta e fico sem resposta até aqui. Pendentes.
+- **S18 e S19:** o texto da revisão com esses códigos não foi achado (nem no PR #1 nem em arquivo local). Perguntei à sessão que abriu esta e não houve resposta até o fim. Pendentes.
+- **H (`load` duplicado com `hidePlayerCoords`):** é suspeita, sem reprodução. No 1.20.1 o ramo de `hidePlayerCoords` do `PlayerListMixin` (~linhas 280–312) chama `playerManager.load(player)` de novo só para ler o `RootVehicle`. No Forge esse `load` também refaz o `player.load(tag)` e dispara de novo o `PlayerEvent.LoadFromFile` (ver o comentário no `PlayerDataStorageLegacyMixin`). Teste sugerido: um mod/listener que conte o `LoadFromFile` por join com `hide-player-coords=true`.
+- **Não testados:**
+  - conexão parada no meio do login durante a passada (coberta só pelo `PlayersCache`, por desenho);
+  - o cenário "admin registra jogador online antes de sair" não reproduziu perda de senha nem no jar `4-mojang-cleanup`;
+  - Stonecutter: o código novo fora de comentários (`AccountCleanup`, ganchos, mixin, `DBReadException`) só foi compilado para `1.20.1-forge`. A versão ativa é a 26.3 e os outros alvos não compilam com o JDK 25 deste ambiente.
 - **Teste JUnit da permissão de fonte sem jogador:** precisa de `CommandSourceStack` e do bootstrap do Minecraft. Ficaram só os testes de Java puro.
 - **Ficam como estavam (da parte 1):** S5 (ordem das gravações), hashes em paralelo e consulta à Mojang no Netty no modo não separado.
 
@@ -397,10 +408,12 @@ Continuação da passagem acima. Todos os commits são locais, no `forge-1.20.1`
 - `dim.sh <r> <jar>`: dimensão malformada.
 - `s21.sh <r> <jar>`: senha de 72 bytes.
 - `fila-final.sh`: bancada final.
+- `clflood.sh <r> <jar>`: 1ª passada da limpeza com +2000 contas e observador.
 - Bots: `hold.js` (entra e fica parado), `s8bot.js` (comandos com hora marcada; `CEDILHA` vira `"ç×36"`).
 - Os rótulos da bancada não podem ter hífen: viram nome de bot (`Warm<rotulo>`), e o hífen é recusado pelo `usernameRegexp`.
 
 ### Armadilhas novas
 - `python -c "print('ç'*36)"` dentro de `$(...)` no Git Bash travou o python do uv. Gere texto não ASCII dentro do JS.
+- `python -c` (atalho do uv) chamado dentro de script em segundo plano trava esperando a entrada padrão: use `< /dev/null` ou um heredoc.
 - O Brigadier não aceita letras com acento em argumento sem aspas: teste senhas não ASCII entre aspas.
 - `srv.sh up ... | tee` trava (já anotado); vale também para scripts novos (`cleanup-test.sh`).
