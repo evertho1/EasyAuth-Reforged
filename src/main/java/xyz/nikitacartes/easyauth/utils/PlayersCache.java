@@ -2,6 +2,7 @@ package xyz.nikitacartes.easyauth.utils;
 
 import xyz.nikitacartes.easyauth.storage.PlayerEntryV1;
 
+import java.util.Locale;
 import java.util.concurrent.ConcurrentHashMap;
 
 import static xyz.nikitacartes.easyauth.EasyAuth.DB;
@@ -30,17 +31,45 @@ public class PlayersCache {
         return playerEntryV1;
     }
 
-    public static PlayerEntryV1 loadOrRegister(String username) {
-        PlayerEntryV1 playerEntryV1 = DB.getUserData(username);
-        if (playerEntryV1 == null) {
-            playerEntryV1 = new PlayerEntryV1(username);
-            if (config.offlineByDefault) {
-                playerEntryV1.onlineAccount = PlayerEntryV1.OnlineAccount.FALSE;
-            }
-            DB.registerUser(playerEntryV1);
+    // Loading an account into the cache and AccountCleanup deleting it take the lock of the name, so the cleanup
+    // never deletes the database row of an account a connection has just loaded (its later update would be lost).
+    private static final Object[] LOCKS = new Object[64];
+
+    static {
+        for (int i = 0; i < LOCKS.length; i++) {
+            LOCKS[i] = new Object();
         }
-        playerDataCache.put(username, playerEntryV1);
-        return playerEntryV1;
+    }
+
+    public static Object lockFor(String username) {
+        return LOCKS[Math.floorMod(username.toLowerCase(Locale.ENGLISH).hashCode(), LOCKS.length)];
+    }
+
+    public static PlayerEntryV1 loadOrRegister(String username) {
+        synchronized (lockFor(username)) {
+            PlayerEntryV1 playerEntryV1 = DB.getUserData(username);
+            if (playerEntryV1 == null) {
+                playerEntryV1 = new PlayerEntryV1(username);
+                if (config.offlineByDefault) {
+                    playerEntryV1.onlineAccount = PlayerEntryV1.OnlineAccount.FALSE;
+                }
+                DB.registerUser(playerEntryV1);
+            }
+            playerDataCache.put(username, playerEntryV1);
+            return playerEntryV1;
+        }
+    }
+
+    /**
+     * Whether a connection (logging in or in game) holds the account of this name. Call with {@link #lockFor} held.
+     */
+    public static boolean isInUse(String username) {
+        for (String name : playerDataCache.keySet()) {
+            if (name.equalsIgnoreCase(username)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**

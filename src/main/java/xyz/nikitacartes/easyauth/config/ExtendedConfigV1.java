@@ -234,6 +234,13 @@ public class ExtendedConfigV1 extends ConfigTemplate {
     public boolean bufferCustomPacketsUntilLogin = true;
 
     @Comment("""
+
+            Delete the accounts without a password (players that joined and never registered) after this many days
+            of running server without joining (days when the server is off do not count). 0 disables it.
+            Accounts with a forced uuid are kept. An online/offline mark set by an admin is lost with the account.""")
+    public long deleteUnregisteredAccountsAfterDays = 30;
+
+    @Comment("""
             
             IP Limit Settings - Restrict the number of accounts that can be registered/logged in from the same IP address.""")
     public IpLimitSettings ipLimit = new IpLimitSettings();

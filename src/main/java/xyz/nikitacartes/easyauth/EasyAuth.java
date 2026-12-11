@@ -9,6 +9,7 @@ import xyz.nikitacartes.easyauth.commands.*;
 import xyz.nikitacartes.easyauth.config.*;
 import xyz.nikitacartes.easyauth.storage.database.*;
 import xyz.nikitacartes.easyauth.integrations.LuckPermsIntegration;
+import xyz.nikitacartes.easyauth.utils.AccountCleanup;
 
 import java.io.File;
 import java.io.FileReader;
@@ -84,10 +85,13 @@ public class EasyAuth {
         if (technicalConfig.luckPermsLoaded) {
             LuckPermsIntegration.register();
         }
+
+        AccountCleanup.start(server);
     }
 
     static void onStopServer(MinecraftServer server) {
         LogInfo("Shutting down EasyAuth.");
+        AccountCleanup.stop();
 
         // Closing threads
         try {

@@ -90,6 +90,14 @@ public class PlayerEntryV1 {
     @SerializedName("forced_uuid")
     public String forcedUuid = null;
 
+    /**
+     * Overworld game time (ticks) when the player last left the server; null if not recorded yet.
+     * Used to delete accounts without a password that were not seen for a while.
+     */
+    @Expose
+    @SerializedName("last_seen_game_time")
+    public Long lastSeenGameTime = null;
+
 
     public PlayerEntryV1(String username, String usernameLowerCase, String uuid, String json) {
         PlayerEntryV1 entry = gson.fromJson(json, PlayerEntryV1.class);
@@ -108,6 +116,7 @@ public class PlayerEntryV1 {
         this.registrationDate = entry.registrationDate == null ? startOfTime : entry.registrationDate;
         this.dataVersion = entry.dataVersion;
         this.forcedUuid = entry.forcedUuid;
+        this.lastSeenGameTime = entry.lastSeenGameTime;
     }
 
     public PlayerEntryV1(String username) {
