@@ -155,3 +155,16 @@ Jar com `3f8d4ce` no Atlas LITE (`servidor-teste`, 300+ mods, `online-mode=true`
 4. pirata já logado: a original é recusada.
 
 Ainda em aberto, sem bloquear a beta: a causa do join que travava às vezes (o pirata comum já não consulta a API da Mojang), Fabric/NeoForge sem compilar com JDK 25.
+
+## Fase de otimização e melhorias (plano, 2026-12-11)
+Base: `forge-1.20.1` em `4386395` (PR #1 do Claude Duet + `%d`→`%s`, tudo testado no jogo). Release só depois desta fase.
+Regras: medir antes e depois; um commit por item; manter o Stonecutter (ports 1.19.2/1.18.2); anotar aqui cada ponto que se afasta do upstream.
+
+1. **Linha de base:** spark no `run-server-test` + 30–50 bots mineflayer (join, `/register`, `/login`, `/login` errado em série, saída). Medir MSPT, tempo de join e heap. Os bots dos testes do PR viram script de regressão (R, C, B, D, Y, G).
+2. **Tirar trabalho dos threads críticos:** consulta HTTP à Mojang no thread do Netty, até 10 s por conexão (S12); hash no thread do servidor em `setGlobalPassword` e no register com senha global (S13); `mojang-cache.json` regravado inteiro no Netty a cada nome novo (S1); gravações do `PlayerEntryV1.update()` sem ordem (S5), usar uma fila por banco.
+3. **Crescimento sem limite:** conta criada no banco já no hello (A2); `PlayersCache` nunca remove; `MojangUuidCache` e `IpLimitManager` sem expiração.
+4. **Robustez:** `getUserData` engole o erro do banco e devolve "não registrado" (S8); validar o config ao carregar (dimensão do spawn, `kickTimeout`, intervalo, `maxPasswordLength` ≤ 71); `ResourceLocation.tryParse`; `load` duplicado com `hidePlayerCoords` (H); código morto do op/deop (S17); higiene (S18, S19).
+5. **Pequenos:** `issueTrackerURL` do `mods.toml` apontando para o fork; mensagem de senha longa falando em bytes (S21).
+6. **Testes:** source set JUnit só no alvo `1.20.1-forge` (`isAllowedCommand`, `isTooLongToHash`, `encodeName`, permissão de fonte sem jogador).
+
+Decisões do usuário pendentes: padrão do `sessionTimeout` (K, sessão por IP com CGNAT); quando a conta nasce no banco (A2: no `/register` em vez do hello).
