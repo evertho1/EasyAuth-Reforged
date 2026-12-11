@@ -168,3 +168,87 @@ Regras: medir antes e depois; um commit por item; manter o Stonecutter (ports 1.
 6. **Testes:** source set JUnit só no alvo `1.20.1-forge` (`isAllowedCommand`, `isTooLongToHash`, `encodeName`, permissão de fonte sem jogador).
 
 Decisões do usuário (2026-12-11): padrão do `sessionTimeout` passa de 24 h para **6 h** (21600; só vale para config nova, quem já tem main.conf mantém o valor). A2 (decidido): a conta continua nascendo no hello (guarda status premium, admin pode marcar antes do registro). Em vez disso, limpeza das contas **sem senha** e sem marcação de admin (forcedUuid, online/offline marcado) que não aparecem há **30 dias de servidor ligado**, medidos pelo `gameTime` do mundo (51.840.000 ticks). Opção no config em dias, 0 desliga. Valor anotado maior que o atual (mundo resetado) = conta vista agora; contas antigas sem valor recebem o atual na 1ª limpeza.
+
+## Passagem de sessão (2026-12-11): fase de otimização, parte 1
+
+### Ambiente de medição (tudo em `run-server-test/`, fora do git)
+- Jar de referência (build do `a13bd5d`): `backup-otimizacao/easyauth-REF-a13bd5d.jar` (+ `.sha256`). Jars de cada passo em `backup-otimizacao/jars/` (`1-S12`, `2-S13`, `3-cache`).
+- Backups de antes da fase: `backup-otimizacao/` (server.properties, ops/usercache/whitelist, `config-EasyAuth/`, `EasyAuth/easyauth.db` + `mojang-cache.json`, `world/`, `mods/` com o jar antigo). Restaurados no fim desta sessão; o spark saiu de `mods` (cópia em `..\EasyAuth Reforged\servidor-teste\mods\spark-1.10.53-forge.jar`).
+- Para medir de novo: copiar o spark para `mods`, `max-players=80` e `enable-command-block=true` no server.properties.
+- Scripts (bash, rodar de `run-server-test`):
+  - `srv.sh up <rotulo>` restaura banco+mundo do backup e sobe; `srv.sh down` para pelo RCON; `srv.sh heap <r>` faz GC e mostra o heap.
+  - `run-bench.sh <r> 40` roda a bancada completa (`bots/bench.js`).
+  - `regress.sh <r>` roda a regressão completa (R C B D Y, decisão premium/offline S12 com sessão falsa, e G no modo não separado). `cmpreg.sh <r>` compara com `bots/regress-ref.txt`.
+  - `s12load.sh`, `s13.sh` e `cachemem.sh` são os cenários de cada item.
+- Bots (`bots/`):
+  - `join-par.js` (join em vários processos);
+  - `flood.js` (hellos crus, uuid offline/v4/none);
+  - `observer.js` (bot op logado mede o `/list` a cada 200 ms);
+  - `gp.js` (senha global errada; `GP_LOGIN=1` faz /login errado);
+  - `stopwith.js`, `rejoin.js`, `s12func.js`, `dbg.js`, `rcon.js`.
+- Resultados: `bots/bench-resultados.txt` (todas as medidas), `bots/regress-*.txt`, perfis do spark em `config/spark/*.sparkprofile`.
+
+### Linha de base (jar de referência)
+- **Bancada com 40 bots, 3 rodadas:**
+  - `/register` em massa: 9–39 ms;
+  - `/login` certo ou errado em série: ~250 ms cada (BCrypt fora do thread desde o Z);
+  - `/login` em massa (20): ~650 ms;
+  - saída de 40: ~240 ms;
+  - heap depois do GC: 282→358 MB.
+- **O MSPT do spark não serve aqui:** no 1.20.1 os comandos e pacotes rodam entre ticks, fora da medida de tick. O que vale é o observador (`/list` de quem já está em jogo).
+- **Join em massa:** o cliente mineflayer é o gargalo (5–16 s com 40). Perfil com todos os threads: o EasyAuth gasta 8 ms no thread do servidor e ~20 ms por hello no Netty (INSERT do SQLite da conta criada no hello).
+- **Flood de 2000 hellos com nomes novos:**
+  - +2000 linhas no banco e +2000 `PlayerEntryV1` presos (+3,4 MB);
+  - o `/list` do observador vai a 167 ms de mediana (máx. 1,3 s), mas o controle com nomes já existentes dá o mesmo: o custo é o handshake do Forge (`ServerLoginPacketListenerImpl.tick`, 31% do thread), não o mod (28 ms).
+- **S12 (API da Mojang sem resposta, `url=https://10.255.255.1/`):** 48 hellos v4 fazem joins offline levarem 9 s (controle 0,6–1,4 s) e o observador ficar mais de 10 s sem resposta.
+- **S13 (senha global de uso único):** 20 bots × 2 `/register <global errada>` congelam o servidor 9–17 s; `/list` do observador até 4,5–8,9 s.
+
+### Feito (um commit por item, regressão completa igual à referência em todos)
+- `1ef9935` **S12**: consulta à Mojang fora do Netty no modo separado (pool de 16 threads, `handleHello` do vanilla roda de novo com a resposta).
+  - Mesmo cenário: joins offline 0,6 s, observador no máx. 441 ms, hellos v4 respondidos como antes.
+  - **Afasta do upstream** (que ainda consulta no Netty). O modo não separado continua igual ao upstream.
+  - O S1 (`mojang-cache.json` gravado no Netty) saiu junto, porque só grava dentro da consulta.
+- `8f07b61` **S13**: senha global do `/register` conferida no pool, resultado aplicado no thread do servidor (como o `/login` do Z).
+  - Mesmo cenário: 1,4–5 s no total, `/list` no máx. 0,7–2,3 s.
+  - Funcional igual: certa registra, errada avisa, 3 erros expulsam.
+  - `setGlobalPassword` ficou síncrono de propósito: é comando de op (~300 ms uma vez) e, assíncrono, o RCON perdia a confirmação.
+  - **Afasta do upstream.**
+- `5fbb144` **item 3 / PlayersCache**: a entrada sai quando o jogador sai e quando a conexão cai no login, só se ainda for o mesmo objeto (`Map.remove(k, v)`).
+  - `cachemem.sh`: referência fica com 2040 objetos, novo com 0.
+  - `rejoin.js` (mesmo nome com a sessão antiga dentro) igual à referência.
+  - **Afasta do upstream.**
+  - Por que não varredura por tempo: no 1.20.2+ uma entrada ausente na fase de configuração conta como **autenticado**, e um `getOrCreate` vazio deixaria registrar senha por cima.
+
+### Próximo passo exato
+1. Item 3, resto:
+   - `MojangUuidCache` sem expiração: o arquivo inteiro é regravado a cada nome novo; proposta: apagar na gravação as entradas `uuid == null` vencidas.
+   - `IpLimitManager.ipCache` sem remoção: varrer as vencidas.
+   - Medir antes e depois. Sem prova, vira suspeita.
+2. Limpeza de contas sem senha (decidida, ainda não começou):
+   - **Opção B:** só `forcedUuid` protege; a marca online/offline é ignorada. Efeito aceito pelo usuário: conta marcada offline pelo admin, com nick premium, que fique 30 dias de servidor ligado sem entrar é apagada, recriada e remarcada online sozinha; o admin precisa marcar de novo.
+   - 30 dias = 51.840.000 ticks do `gameTime` do overworld (não `dayTime`). Opção em dias, 0 desliga.
+   - Campo novo de "visto em" no JSON (`data`) das 5 bases. Conta sem valor recebe o atual na 1ª limpeza. Valor maior que o atual (mundo resetado) = vista agora.
+   - Pular quem está online ou no meio do login. Listar e apagar com `getAllData`/`deleteUserData`.
+3. Itens 4, 5 e 6 do plano. No item 4, portar o `d5d5614` do upstream (`DBReadException`, falha fechada). Conferir se `langConfig.error.database` existe no fork e cobrir o `LevelDB`, que o upstream não mudou.
+4. Medida final (mesmos cenários) e relatório.
+
+### Suspeitas registradas (sem mudança, sem prova)
+- **S5:** `update()` em pool sem ordem e `shutdownNow` + 500 ms no stop. Teste `stopwith.js`: todos os jogadores dentro no stop foram gravados (1/1, 5/5, 2/2). O cliente derruba bots no join, então a amostra ficou pequena. Sem prova de perda com SQLite local; MySQL remoto não testado.
+- **Hashes em paralelo:** 20 BCrypt ao mesmo tempo (`/login` ou `/register` em massa) ainda seguram o `/list` até 2–3,6 s por disputa de CPU. Possível pool limitado só para hash; não medido.
+- **Modo não separado:** a consulta à Mojang continua no Netty, como no upstream.
+- **`/register` com senha global sendo op:** pareceu não responder, mas era a armadilha do Git Bash abaixo. Sem bug.
+
+### Armadilhas do ambiente
+- **Git Bash:**
+  - `MSYS2_ARG_CONV_EXCL='*'` protege só argumentos. Variável de ambiente com `/register` também vira caminho; monte o comando dentro do JS.
+  - Com essa variável ligada, `~/...` passado ao python não é convertido: use `C:/Users/...`.
+- `srv-start.ps1` com `| tee`: o java herda o pipe e o `tee` nunca termina. Redirecione para arquivo.
+- PowerShell `-File` não recebe array: os `-D` vão num texto separado por `;`.
+- Não edite `regress.sh` enquanto ele roda (o bash lê o arquivo aos poucos).
+- O anti-spam do vanilla derruba bot que manda `/list` a cada 200 ms: dê op ao observador.
+- `spark tps` sai no log, não na resposta do RCON.
+- Histograma do `jcmd`: a linha termina com o módulo (`(easyauth@...)`).
+- O cenário C (IPv6) não roda: `server-ip=127.0.0.1`. Abrir para todas as interfaces exporia o servidor.
+- O G depende da API real da Mojang (`markAsOnline`); o teste agora espera a marca TRUE no banco.
+- A API real limita consultas: muitas rodadas de `s12func` no mesmo dia podem dar 429.
+- Velocidade do flood varia muito entre horários (72 s a 247 s para 2000): compare sempre referência e novo na mesma sessão.
