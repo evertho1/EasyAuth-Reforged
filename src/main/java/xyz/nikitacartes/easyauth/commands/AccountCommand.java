@@ -20,6 +20,7 @@ import static com.mojang.brigadier.arguments.StringArgumentType.string;
 import static net.minecraft.commands.Commands.argument;
 import static net.minecraft.commands.Commands.literal;
 import static xyz.nikitacartes.easyauth.EasyAuth.*;
+import xyz.nikitacartes.easyauth.storage.database.DBReadException;
 import static xyz.nikitacartes.easyauth.integrations.MojangApi.isValidUsername;
 
 public class AccountCommand {
@@ -105,7 +106,13 @@ public class AccountCommand {
         THREADPOOL.submit(() -> {
             String username = StoneCutterUtils.getUsername(player);
             if (AuthHelper.checkPassword(playerAuth, pass.toCharArray()) == AuthHelper.PasswordOptions.CORRECT) {
-                PlayerEntryV1 playerEntry = DB.getUserData(username);
+                PlayerEntryV1 playerEntry;
+                try {
+                    playerEntry = DB.getUserData(username);
+                } catch (DBReadException e) {
+                    langConfig.databaseError.send(source);
+                    return;
+                }
                 if (playerEntry == null) {
                     langConfig.cannotUnregister.send(source);
                     return;

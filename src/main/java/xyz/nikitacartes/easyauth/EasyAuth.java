@@ -10,6 +10,7 @@ import xyz.nikitacartes.easyauth.config.*;
 import xyz.nikitacartes.easyauth.storage.database.*;
 import xyz.nikitacartes.easyauth.integrations.LuckPermsIntegration;
 import xyz.nikitacartes.easyauth.utils.AccountCleanup;
+import xyz.nikitacartes.easyauth.utils.StoneCutterUtils;
 
 import java.io.File;
 import java.io.FileReader;
@@ -155,6 +156,15 @@ public class EasyAuth {
             DB.connect();
         } catch (DBApiException e) {
             LogError("onInitialize error: ", e);
+        }
+
+        if (DB == null || DB.isClosed()) {
+            LogError("Database unavailable after reload: logins and registrations are locked until it is restored");
+            for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+                if (StoneCutterUtils.isOperator(server.getPlayerList(), player)) {
+                    langConfig.databaseUnavailable.send(player);
+                }
+            }
         }
 
         Commands serverCommandManager = server.getCommands();

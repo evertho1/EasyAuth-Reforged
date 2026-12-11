@@ -34,6 +34,7 @@ import net.minecraft.world.item.ItemStack;
 *///?}
 import xyz.nikitacartes.easyauth.integrations.VanishIntegration;
 import xyz.nikitacartes.easyauth.storage.PlayerEntryV1;
+import xyz.nikitacartes.easyauth.storage.database.DBReadException;
 import xyz.nikitacartes.easyauth.integrations.FloodgateApiHelper;
 import xyz.nikitacartes.easyauth.interfaces.ConnectionAuth;
 import xyz.nikitacartes.easyauth.interfaces.PlayerAuth;
@@ -288,6 +289,11 @@ public class AuthEventHandler {
     //?} else {
     /*public static Component checkCanPlayerJoinServer(GameProfile profile, PlayerList manager, SocketAddress socketAddress) {
     *///?}
+        // No database: don't let anyone in (fail closed), like the halt on start
+        if (DB == null || DB.isClosed()) {
+            return langConfig.databaseError.getNonTranslatable();
+        }
+
         // Getting the player. By this point, the player's game profile has been authenticated so the UUID is legitimate.
         String incomingPlayerUsername = StoneCutterUtils.getName(profile);
         Player onlinePlayer = manager.getPlayerByName(incomingPlayerUsername);
@@ -335,7 +341,12 @@ public class AuthEventHandler {
         }
         // If the player name and registered name are different, kick the player if differentUsernameCase is enabled
         // Create in case of Floodgate player
-        PlayerEntryV1 playerEntryV1 = PlayersCache.getOrLoadOrRegister(incomingPlayerUsername);
+        PlayerEntryV1 playerEntryV1;
+        try {
+            playerEntryV1 = PlayersCache.getOrLoadOrRegister(incomingPlayerUsername);
+        } catch (DBReadException e) {
+            return langConfig.databaseError.getNonTranslatable();
+        }
 
         // A premium player does not share the offline identity: its spelling and failed logins do not apply.
         // The profile is final here, so anything but the offline (or forced) uuid passed online authentication.

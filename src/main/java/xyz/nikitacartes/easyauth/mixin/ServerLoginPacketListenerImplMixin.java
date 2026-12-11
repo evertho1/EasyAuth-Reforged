@@ -98,7 +98,16 @@ public abstract class ServerLoginPacketListenerImplMixin {
 
         LogDebug("UUID of player " + username + " is " + packet.profileId());
 
-        PlayerEntryV1 playerData = PlayersCache.loadOrRegister(username);
+        PlayerEntryV1 playerData;
+        try {
+            playerData = PlayersCache.loadOrRegister(username);
+        } catch (RuntimeException e) {
+            // Failing open here would show a registered player as unregistered, and let a new password replace theirs
+            LogError("Database unavailable during login for " + username, e);
+            ((ServerLoginPacketListenerImpl) (Object) this).disconnect(EasyAuth.langConfig.databaseError.get());
+            ci.cancel();
+            return;
+        }
         easyAuth$cachedName = username;
         easyAuth$cachedEntry = playerData;
 

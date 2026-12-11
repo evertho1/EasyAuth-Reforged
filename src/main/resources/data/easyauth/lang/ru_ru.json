@@ -45,6 +45,7 @@
   "text.easyauth.accountCheckFailed": "§cСервер Mojang недоступен. Повторите попытку позже.",
   "text.easyauth.unknownError": "§4Произошла неизвестная ошибка.",
   "text.easyauth.databaseError": "§4Ошибка базы данных, подробности в консоли.",
+  "text.easyauth.databaseUnavailable": "§e[EasyAuth] §4База данных недоступна после перезагрузки — вход и регистрация заблокированы, пока она не будет восстановлена.",
   "text.easyauth.ipLimitExceeded": "§4Слишком много аккаунтов с вашего IP-адреса. Максимально допустимо: %s аккаунтов на один IP.",
   "text.easyauth.ipLimitAdminNotify": "§e[EasyAuth] §cПревышение лимита IP: §fИгрок §e%s §fс IP §e%s §fпревысил лимит в §e%s §fаккаунтов. Существующие аккаунты: §e%s",
   "text.easyauth.sessionLimitExceeded": "§4Слишком много подключений с вашего IP-адреса. Попробуйте позже.",

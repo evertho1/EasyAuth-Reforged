@@ -37,6 +37,7 @@ import static net.minecraft.commands.Commands.argument;
 import static net.minecraft.commands.Commands.literal;
 import static xyz.nikitacartes.easyauth.EasyAuth.*;
 import static xyz.nikitacartes.easyauth.integrations.MojangApi.isValidUsername;
+import static xyz.nikitacartes.easyauth.utils.EasyLogger.LogError;
 import static xyz.nikitacartes.easyauth.utils.StoneCutterUtils.getUsername;
 
 public class AuthCommand {
@@ -306,6 +307,18 @@ public class AuthCommand {
         return 1;
     }
 
+    // Runs a database task off the server thread, telling the caller about a database error instead of dropping it
+    private static void runDbTask(CommandSourceStack source, Runnable task) {
+        THREADPOOL.submit(() -> {
+            try {
+                task.run();
+            } catch (RuntimeException e) {
+                LogError("Database command failed", e);
+                langConfig.databaseError.send(source);
+            }
+        });
+    }
+
     /**
      * Deletes (unregisters) player's account.
      *
@@ -314,7 +327,7 @@ public class AuthCommand {
      * @return 0
      */
     private static int removeAccount(CommandSourceStack source, String username) {
-        THREADPOOL.submit(() -> {
+        runDbTask(source, () -> {
             PlayerEntryV1 playerEntry = DB.getUserData(username);
             if (playerEntry == null) {
                 langConfig.userNotRegistered.send(source);
@@ -351,7 +364,7 @@ public class AuthCommand {
             langConfig.maxPasswordChars.send(source, AuthHelper.MAX_PASSWORD_BYTES);
             return 0;
         }
-        THREADPOOL.submit(() -> {
+        runDbTask(source, () -> {
             String hash = AuthHelper.hashPassword(password.toCharArray());
             if (hash == null) {
                 langConfig.unknownError.send(source);
@@ -393,7 +406,7 @@ public class AuthCommand {
             langConfig.maxPasswordChars.send(source, AuthHelper.MAX_PASSWORD_BYTES);
             return 0;
         }
-        THREADPOOL.submit(() -> {
+        runDbTask(source, () -> {
             PlayerEntryV1 playerData = DB.getUserData(username);
             if (playerData == null || playerData.password.isEmpty()) {
                 langConfig.userNotRegistered.send(source);
@@ -430,7 +443,7 @@ public class AuthCommand {
      * @return 0
      */
     public static int getRegisteredPlayers(CommandSourceStack source) {
-        THREADPOOL.submit(() -> {
+        runDbTask(source, () -> {
             if (langConfig.registeredPlayers.enabled) {
                 AtomicInteger i = new AtomicInteger();
                 MutableComponent message = langConfig.registeredPlayers.get();
@@ -462,7 +475,7 @@ public class AuthCommand {
      * @return 0
      */
     private static int markAsOffline(CommandSourceStack source, String username) {
-        THREADPOOL.submit(() -> {
+        runDbTask(source, () -> {
             PlayerEntryV1 entry = DB.getUserDataOrCreate(username);
             entry.onlineAccount = PlayerEntryV1.OnlineAccount.FALSE;
             entry.update();
@@ -480,7 +493,7 @@ public class AuthCommand {
      * @return 0
      */
     private static int markAsOnline(CommandSourceStack source, String username) {
-        THREADPOOL.submit(() -> {
+        runDbTask(source, () -> {
             try {
                 if (!isValidUsername(username)) {
                     langConfig.accountNotFound.send(source);
@@ -514,7 +527,7 @@ public class AuthCommand {
      * @return 0
      */
     private static int getPlayerInfo(CommandSourceStack source, String username) {
-        THREADPOOL.submit(() -> {
+        runDbTask(source, () -> {
             PlayerEntryV1 playerData = DB.getUserData(username);
             if (playerData == null) {
                 langConfig.userNotRegistered.send(source);
@@ -532,7 +545,7 @@ public class AuthCommand {
      * @param source executioner of the command
      */
     private static int getOnlinePlayers(CommandSourceStack source) {
-        THREADPOOL.submit(() -> {
+        runDbTask(source, () -> {
             MutableComponent message = Component.literal("");
             source.getServer().getPlayerList().getPlayers().forEach(player -> {
                 String username = getUsername(player);
@@ -561,7 +574,7 @@ public class AuthCommand {
      * @return 1 on success
      */
     private static int setUuid(CommandSourceStack source, String username, String uuidStr) {
-        THREADPOOL.submit(() -> {
+        runDbTask(source, () -> {
             // Validate UUID format
             UUID uuid;
             try {
@@ -603,7 +616,7 @@ public class AuthCommand {
      * @return 1 on success
      */
     private static int clearUuid(CommandSourceStack source, String username) {
-        THREADPOOL.submit(() -> {
+        runDbTask(source, () -> {
             PlayerEntryV1 entry = DB.getUserData(username);
             if (entry == null) {
                 langConfig.userNotRegistered.send(source);
@@ -643,7 +656,7 @@ public class AuthCommand {
      * @return 1 on success
      */
     private static int getUuid(CommandSourceStack source, String username) {
-        THREADPOOL.submit(() -> {
+        runDbTask(source, () -> {
             PlayerEntryV1 entry = DB.getUserData(username);
             
             UUID offlineUuid = UUIDUtil.createOfflinePlayerUUID(username);

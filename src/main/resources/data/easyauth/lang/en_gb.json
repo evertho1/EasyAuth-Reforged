@@ -45,6 +45,7 @@
   "text.easyauth.accountCheckFailed": "§cMojang server is unavailable. Please try again later.",
   "text.easyauth.unknownError": "§4An unknown error has occurred.",
   "text.easyauth.databaseError": "§4Database error, see console for details.",
+  "text.easyauth.databaseUnavailable": "§e[EasyAuth] §4Database unavailable after reload: logins and registrations are locked until it is restored.",
   "text.easyauth.ipLimitExceeded": "§4Too many accounts from your IP address. Maximum allowed: %s accounts per IP.",
   "text.easyauth.ipLimitAdminNotify": "§e[EasyAuth] §cIP Limit Warning: §fPlayer §e%s §ffrom IP §e%s §fexceeded the limit of §e%s §faccounts. Existing accounts: §e%s",
   "text.easyauth.sessionLimitExceeded": "§4Too many connections from your IP address. Please try again later.",

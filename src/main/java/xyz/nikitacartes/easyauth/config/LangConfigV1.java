@@ -86,6 +86,7 @@ public class LangConfigV1 extends ConfigTemplate {
     public TranslatableText accountNotFound = new TranslatableText("accountNotFound");
     public TranslatableText accountCheckFailed = new TranslatableText("accountCheckFailed");
     public TranslatableText databaseError = new TranslatableText("databaseError");
+    public TranslatableText databaseUnavailable = new TranslatableText("databaseUnavailable");
     public TranslatableText unknownError = new TranslatableText("unknownError");
     public TranslatableText ipLimitExceeded = new TranslatableText("ipLimitExceeded");
     public TranslatableText ipLimitAdminNotify = new TranslatableText("ipLimitAdminNotify");
