@@ -217,7 +217,7 @@ publishMods {
     version = dynamicVersion
 
     changelog = rootProject.file("RELEASE_NOTE_REFORGED.md").readText()
-    type = BETA
+    type = STABLE
     modLoaders.add("forge")
 
     val targets = property("supported_versions").toString()
