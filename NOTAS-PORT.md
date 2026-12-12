@@ -360,7 +360,12 @@ Continuação da passagem acima. Todos os commits são locais, no `forge-1.20.1`
   - referência: med 2, p95 10, máx. 16 ms;
   - `8-final`: med 2, p95 11, máx. 41 ms;
   - nenhum travamento; a passada levou cerca de 10 s no pool.
-  - **ANOMALIA PENDENTE:** o log diz "recorded the time of 206", quando eu esperava cerca de 2069 (97 do backup + 2000 `Fl####` inseridas pelo python depois do start). Não há erro no log. É falha segura (conta sem tempo não é apagada; ela ganha o tempo numa passada seguinte), mas a causa precisa ser achada antes do release. Pistas a conferir: `getAllData` devolvendo mapa parcial sem erro; as 2000 linhas inseridas por outro processo com o servidor ligado; a contagem de `stamped`. Reproduza com `clflood.sh novo backup-otimizacao/jars/8-final.jar` e, depois do stop, conte com sqlite3 quantas linhas têm `last_seen_game_time`.
+  - **Contagem da passada, conferida (não é bug):** o "206" era a linha do log cortada pelo `cut -c1-160` do `clflood.sh` ("recorded the time of 2069" → "…206"). O log completo diz 2069. Contagem direta no banco depois do stop (`clflood2.sh`, `clflood3.sh` e `clflood.sh c` + `/tmp/cf_cnt.py`), nos três cenários — contas inseridas antes do start, inseridas com o servidor ligado, e com o observador conectado:
+    - total 2097–2098, sem senha 2069, **carimbadas 2069** (todas as 2000 `Fl####`);
+    - **nenhuma apagada**;
+    - as 28–29 contas com senha ficaram intactas;
+    - passada de cerca de 6 s no pool.
+  - **Perda de dados:** os casos "com senha", "com `forcedUuid`" e "online durante a passada" ficaram mantidos no `cleanup-test.sh` (tabela acima).
 - **JUnit:** 7/7 testes passam em `:1.20.1-forge:build`.
 
 ### O que ficou de fora e por quê
@@ -416,7 +421,8 @@ Continuação da passagem acima. Todos os commits são locais, no `forge-1.20.1`
 - `dim.sh <r> <jar>`: dimensão malformada.
 - `s21.sh <r> <jar>`: senha de 72 bytes.
 - `fila-final.sh`: bancada final.
-- `clflood.sh <r> <jar>`: 1ª passada da limpeza com +2000 contas e observador.
+- `clflood.sh <r> <jar>`: 1ª passada da limpeza com +2000 contas e observador. Ele corta as linhas do log: leia o número da passada no `srv-clf-*.out`.
+- `clflood2.sh` / `clflood3.sh <r> <jar>`: o mesmo, com as contas inseridas antes / depois do start, e contagem direta no banco.
 - Bots: `hold.js` (entra e fica parado), `s8bot.js` (comandos com hora marcada; `CEDILHA` vira `"ç×36"`).
 - Os rótulos da bancada não podem ter hífen: viram nome de bot (`Warm<rotulo>`), e o hífen é recusado pelo `usernameRegexp`.
 
